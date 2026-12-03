@@ -40,8 +40,8 @@ struct ContentView: View {
     /// agenda, so that when the calendar day changes (see `followCalendarDay`) they re-render
     /// and highlight the new today rather than reading `Date()` once and going stale.
     @State private var today: Date
-    /// How much calendar the grid shows. Always starts as the month grid; not persisted.
-    @State private var mode: CalendarMode = .month
+    /// How much calendar the grid shows. Starts at `CalendarMode.launch`; not persisted.
+    @State private var mode: CalendarMode = .launch
     /// The full-screen Month or Quarter (view menu) shown over the DayTicker. A screen state, not
     /// a `CalendarMode`: the mode underneath stays week or month, so leaving it returns to it.
     @State private var full: FullScreenCalendar = .none

@@ -5,6 +5,9 @@
 public enum CalendarMode: Equatable, Sendable {
     case week, month, year
 
+    /// The mode the app opens in. Not persisted: every launch starts here.
+    public static let launch: CalendarMode = .week
+
     /// The next larger mode (drag down), or nil at the largest.
     public var expanded: CalendarMode? {
         switch self {

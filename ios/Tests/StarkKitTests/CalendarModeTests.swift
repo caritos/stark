@@ -50,3 +50,7 @@ struct CalendarModeTests {
         #expect(CalendarMode.year.title == "Year")
     }
 }
+
+@Test func appOpensInWeekMode() {
+    #expect(CalendarMode.launch == .week)
+}
