@@ -422,7 +422,7 @@ struct AgendaView: View {
             // Re-armed here too (not just in the scrollRequest onChange): this covers the
             // scroll→settle gap in addition to the request→scroll gap, since the debounced
             // scroll-tracking report can otherwise land inside a still-unsuppressed window on a
-            // slow settle (e.g. after selectDate re-centers agendaAnchor and buildAgendaItems
+            // slow settle (e.g. after selectDate re-centers agendaAnchor and agendaWithApple
             // reruns over the whole display range before this deferred scroll even happens).
             scrollSuppressUntil = Date().addingTimeInterval(0.3)
             proxy.scrollTo(id, anchor: .top)

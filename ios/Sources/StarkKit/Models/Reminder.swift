@@ -13,8 +13,6 @@ public struct Reminder: Equatable, Codable, Identifiable, Sendable {
     public var exceptionDates: [Date]
     /// When the user actually ticked it done (`completedDate` stays the due occurrence).
     public var completedAt: Date?
-    /// For a completed copy of a recurring reminder: the master's id.
-    public var seriesID: String?
 
     public init(
         id: String = UUID().uuidString,
@@ -26,11 +24,9 @@ public struct Reminder: Equatable, Codable, Identifiable, Sendable {
         priority: Int? = nil,
         recurrence: RecurrenceRule? = nil,
         exceptionDates: [Date] = [],
-        completedAt: Date? = nil,
-        seriesID: String? = nil
+        completedAt: Date? = nil
     ) {
         self.completedAt = completedAt
-        self.seriesID = seriesID
         self.id = id
         self.title = title
         self.notes = notes

@@ -214,7 +214,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
             let days = Calendar.autoupdatingCurrent
             let dayStart = days.startOfDay(for: date)
             let dayEnd = days.date(byAdding: .day, value: 1, to: dayStart) ?? date
-            let seriesID = Self.seriesID(master.eventIdentifier ?? ref.identifier)
+            let seriesIdentifier = Self.seriesIdentifier(master.eventIdentifier ?? ref.identifier)
             let predicate = store.predicateForEvents(withStart: dayStart, end: dayEnd, calendars: [calendar])
             let candidates = store.events(matching: predicate)
             if ref.identifier.contains("/RID=") {
@@ -227,7 +227,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
                 return
             }
             guard let occurrence = candidates.first(where: { candidate in
-                Self.seriesID(candidate.eventIdentifier ?? "") == seriesID
+                Self.seriesIdentifier(candidate.eventIdentifier ?? "") == seriesIdentifier
                     && days.isDate(candidate.occurrenceDate ?? candidate.startDate, inSameDayAs: date)
             }) else { throw ItemRepositoryError.notFound }
             try remove(occurrence, span: .thisEvent)
@@ -339,7 +339,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
     /// The series master (or the single event).
     private func event(_ ref: AppleItemRef) throws -> EKEvent {
         guard ref.kind == .event else { throw ItemRepositoryError.notFound }
-        let id = Self.seriesID(ref.identifier)
+        let id = Self.seriesIdentifier(ref.identifier)
         if let found = store.event(withIdentifier: id) { return found }
         if let found = store.calendarItem(withIdentifier: id) as? EKEvent { return found }
         throw ItemRepositoryError.notFound
@@ -354,7 +354,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
     }
 
     /// A detached occurrence's id is the master's plus `/RID=<seconds>` (spike b).
-    static func seriesID(_ identifier: String) -> String {
+    static func seriesIdentifier(_ identifier: String) -> String {
         guard let suffix = identifier.range(of: "/RID=") else { return identifier }
         return String(identifier[..<suffix.lowerBound])
     }
@@ -580,7 +580,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
         let (rule, unrepresentable) = Self.starkRule(event.recurrenceRules, isAllDay: event.isAllDay)
         // No exception dates: EventKit does not expose them and nothing that writes needs them
         // (computing them took two three-year fetches under the write lock on every `details`).
-        let value = Event(id: Self.seriesID(event.eventIdentifier ?? event.calendarItemIdentifier),
+        let value = Event(id: Self.seriesIdentifier(event.eventIdentifier ?? event.calendarItemIdentifier),
                           title: event.title ?? "", notes: Self.nonEmpty(event.notes), start: start, end: end,
                           isAllDay: event.isAllDay, location: Self.nonEmpty(event.location), recurrence: rule,
                           url: Self.nonEmpty(event.url?.absoluteString))
@@ -619,10 +619,10 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
     private func occurrences(of master: EKEvent) -> [EKEvent] {
         guard let calendar = master.calendar else { return [] }
         let window = occurrenceWindow(of: master)
-        let seriesID = Self.seriesID(master.eventIdentifier ?? "")
+        let seriesIdentifier = Self.seriesIdentifier(master.eventIdentifier ?? "")
         let predicate = store.predicateForEvents(withStart: window.lowerBound, end: window.upperBound,
                                                  calendars: [calendar])
-        return store.events(matching: predicate).filter { Self.seriesID($0.eventIdentifier ?? "") == seriesID }
+        return store.events(matching: predicate).filter { Self.seriesIdentifier($0.eventIdentifier ?? "") == seriesIdentifier }
     }
 
     // MARK: - Recurrence mapping (1:1 with RecurrenceDescriptor)

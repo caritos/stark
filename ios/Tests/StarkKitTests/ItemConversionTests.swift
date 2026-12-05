@@ -32,7 +32,6 @@ struct ItemConversionTests {
         #expect(reminder.isCompleted == false)
         #expect(reminder.completedDate == nil)
         #expect(reminder.priority == nil)
-        #expect(reminder.seriesID == nil)
     }
 
     @Test("an all-day event becomes an all-day reminder (due at the start of its day)")

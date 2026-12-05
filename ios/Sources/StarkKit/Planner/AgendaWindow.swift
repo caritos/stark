@@ -10,7 +10,7 @@ import Foundation
 ///
 /// Both windows are **whole days**: the lower bound is the very start of the first day and the
 /// upper bound the last second of the last day. (They used to be local noon timestamps, which
-/// made `buildAgendaItems`'s `displayRange.contains` silently drop events before noon on the
+/// made the agenda's `range.contains` silently drop events before noon on the
 /// first day and after noon on the last day.)
 ///
 /// The display range is always a subset of the load range.
@@ -20,7 +20,7 @@ import Foundation
 public enum AgendaWindow {
     public static let daysBefore = 14
     public static let daysAfter = 60
-    /// How far back an unfinished reminder is still surfaced as overdue.
+    /// How far back `loadRange` reaches, and where the row's "days overdue" count is capped.
     public static let overdueLookbackDays = 90
 
     /// The display window.

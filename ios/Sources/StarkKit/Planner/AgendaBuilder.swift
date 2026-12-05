@@ -75,8 +75,9 @@ public struct AgendaItem: Identifiable, Equatable {
         }
     }
 
-    /// The row draws the repeat glyph: a repeating Stark item, or a repeating Apple reminder (whose
-    /// synthetic `Reminder` has no recurrence; the flag is on `appleSource`).
+    /// The row draws the repeat glyph: a row carrying a stored repeat rule (`withStoredItem`), or a
+    /// repeating Apple reminder (whose synthetic `Reminder` has no recurrence; the flag is on
+    /// `appleSource`).
     public var showsRepeatGlyph: Bool { isRecurring || appleSource?.isRecurringSeries == true }
 
     /// Reminders only: the priority level shown as `!` marks on the row. `.none` for events and
@@ -87,131 +88,7 @@ public struct AgendaItem: Identifiable, Equatable {
     }
 }
 
-/// Expands every event/reminder into concrete dated agenda rows and sorts them. The single
-/// source of truth `AgendaView` and `MonthGridView` build on — never duplicate this in a view.
-///
-/// - Events expand within `displayRange` only and are never overdue.
-/// - Completed reminders (always one-offs) appear at their `dueDate` when it is inside
-///   `displayRange`; never overdue.
-/// - Incomplete reminders also expand `overdueLookbackDays` back from today. Occurrences before
-///   today are overdue and pinned to start-of-today (`displayDate`), keeping the missed date in
-///   `occurrence`. A non-recurring reminder is pinned as-is; a recurring one (daily included)
-///   shows ONE open row carrying its first (oldest) unresolved miss in the lookback, with today's
-///   own occurrence folded into it (no separate today row while a miss is open).
-///   A recurring reminder is listed ONCE: its open row (a miss, or today's occurrence not yet done),
-///   or, when nothing is open, only its next occurrence — never the run of later days (issue #107).
-///   Occurrences already skipped/completed are excluded by `OccurrenceExpander`'s exception dates.
-///
-/// "Overdue" is day-granular: an occurrence is overdue iff its day is before today's day.
-///
-/// Sorted by day of `displayDate`; within a day: overdue (by `occurrence`), then normal
-/// incomplete/event items (by `displayDate`), then completed items (by `displayDate`); ties
-/// break on `id`, making the order total and deterministic.
-///
-/// `today` also decides whether a recurring series is open (and so hides its later rows), so
-/// callers must pass the real today even for a range wholly in the future.
-public func buildAgendaItems(
-    events: [Event],
-    reminders: [Reminder],
-    in displayRange: ClosedRange<Date>,
-    today: Date = Date(),
-    overdueLookbackDays: Int = AgendaWindow.overdueLookbackDays
-) -> [AgendaItem] {
-    let calendar = Calendar(identifier: .gregorian)
-    let todayStart = calendar.startOfDay(for: today)
-    let lookbackStart = calendar.date(byAdding: .day, value: -overdueLookbackDays, to: todayStart) ?? todayStart
-    let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart
-    // Two bounded scans instead of one spanning the gap between today and a far-future range:
-    // lookback through today (is the series open?), then the part of the display range after today.
-    let openScan = lookbackStart...max(lookbackStart, tomorrowStart.addingTimeInterval(-1))
-    let futureScan: ClosedRange<Date>? = displayRange.upperBound >= tomorrowStart
-        ? max(displayRange.lowerBound, tomorrowStart)...displayRange.upperBound : nil
-
-    var items: [AgendaItem] = []
-
-    // A tick closes every earlier gap in its series (they stay visible as gaps in the history):
-    // only misses AFTER the series' latest completion keep the open row alive.
-    var lastDoneBySeries: [String: Date] = [:]
-    var lastDoneByTitle: [String: Date] = [:]
-    for r in reminders where r.isCompleted {
-        guard let due = r.dueDate ?? r.completedDate else { continue }
-        if let sid = r.seriesID { lastDoneBySeries[sid] = max(lastDoneBySeries[sid] ?? due, due) }
-        else { lastDoneByTitle[r.title] = max(lastDoneByTitle[r.title] ?? due, due) }
-    }
-
-    for event in events {
-        // A multi-day event has a row on every day it spans (one per occurrence for a series):
-        // expand from `span` days early so an occurrence that began before the window still
-        // contributes its days inside it.
-        let span = spanDays(of: event, calendar: calendar)
-        let expandRange = span == 0 ? displayRange
-            : (calendar.date(byAdding: .day, value: -span, to: displayRange.lowerBound) ?? displayRange.lowerBound)...displayRange.upperBound
-        for occurrence in OccurrenceExpander.expand(event: event, in: expandRange) {
-            for k in 0...span {
-                let day = k == 0 ? occurrence : (calendar.date(byAdding: .day, value: k, to: occurrence) ?? occurrence)
-                guard displayRange.contains(day) else { continue }
-                items.append(AgendaItem(kind: .event(event), occurrence: day, displayDate: day, isOverdue: false))
-            }
-        }
-    }
-
-    for reminder in reminders {
-        if reminder.isCompleted {
-            if let due = reminder.dueDate, displayRange.contains(due) {
-                items.append(AgendaItem(kind: .reminder(reminder), occurrence: due, displayDate: due, isOverdue: false))
-            }
-            continue
-        }
-
-        var missed: [Date] = []
-        var todayRow: AgendaItem?
-        var futureRows: [AgendaItem] = []
-        let occurrences = OccurrenceExpander.expand(reminder: reminder, in: openScan)
-            + (futureScan.map { OccurrenceExpander.expand(reminder: reminder, in: $0) } ?? [])
-        for occurrence in occurrences {
-            if calendar.startOfDay(for: occurrence) < todayStart {
-                missed.append(occurrence)
-            } else if displayRange.contains(occurrence) {
-                let row = AgendaItem(kind: .reminder(reminder), occurrence: occurrence, displayDate: occurrence, isOverdue: false)
-                if calendar.isDate(occurrence, inSameDayAs: todayStart) { todayRow = row } else { futureRows.append(row) }
-            }
-        }
-
-        let overdueOccurrences: [Date]
-        if reminder.recurrence == nil {
-            overdueOccurrences = missed
-        } else {
-            // One open row per series, carrying the OLDEST unresolved miss so the row says how long
-            // it has really been open. Daily included (a missed day is what the user wants to see).
-            let lastDone = lastDoneBySeries[reminder.id] ?? lastDoneByTitle[reminder.title]
-            let unresolved = missed.filter { lastDone == nil || calendar.startOfDay(for: $0) > calendar.startOfDay(for: lastDone!) }
-            overdueOccurrences = unresolved.min().map { [$0] } ?? []
-        }
-        // One open row per series: the missed occurrence (original date kept) stands in for
-        // today's own occurrence (the removed local store exdated both when the miss was resolved).
-        if let todayRow, overdueOccurrences.isEmpty {
-            items.append(todayRow)
-        }
-        // A recurring reminder does not create its next occurrences while one is still open
-        // (missed, or due today and not done): they appear once the open one is resolved.
-        let seriesIsOpen = reminder.recurrence != nil && (todayRow != nil || !overdueOccurrences.isEmpty)
-        // Otherwise only the NEXT occurrence is listed, never the whole run of future days.
-        if !seriesIsOpen {
-            if reminder.recurrence != nil, let next = futureRows.min(by: { $0.occurrence < $1.occurrence }) {
-                items.append(next)
-            } else {
-                items.append(contentsOf: futureRows)
-            }
-        }
-        for occurrence in overdueOccurrences {
-            items.append(AgendaItem(kind: .reminder(reminder), occurrence: occurrence, displayDate: todayStart, isOverdue: true))
-        }
-    }
-
-    return sortAgendaItems(items, calendar: calendar)
-}
-
-/// The agenda's one ordering, shared by `buildAgendaItems` and `applyPlans`: by day of
+/// The agenda's one ordering, shared by `mergeAppleItems` and `applyPlans`: by day of
 /// `displayDate`; within a day overdue rows (by missed `occurrence`), then normal incomplete/event
 /// rows (by `displayDate`), then completed rows; ties break on `id`. A planned row (`plan != nil`)
 /// always sorts as a normal incomplete row at its planned time, even when it carries an overdue miss.
@@ -245,7 +122,7 @@ func spanDays(of event: Event, calendar: Calendar) -> Int {
     return min(max(days, 0), 366)
 }
 
-/// An agenda item with its sort key precomputed (see `buildAgendaItems`).
+/// An agenda item with its sort key precomputed (see `sortAgendaItems`).
 private struct SortKey {
     let dayStart: Date
     let group: Int

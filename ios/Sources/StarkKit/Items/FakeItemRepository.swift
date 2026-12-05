@@ -182,12 +182,12 @@ public actor FakeItemRepository: ItemRepository {
     public func deleteOccurrence(_ ref: AppleItemRef, on date: Date) throws {
         try beginWrite()
         if ref.kind == .event, let rid = ref.identifier.range(of: "/RID=") {
-            let seriesID = String(ref.identifier[..<rid.lowerBound])
-            guard var stored = events[seriesID] else { throw ItemRepositoryError.notFound }
+            let seriesIdentifier = String(ref.identifier[..<rid.lowerBound])
+            guard var stored = events[seriesIdentifier] else { throw ItemRepositoryError.notFound }
             try checkWritable(stored.calendarID)
-            if let moved = detached[seriesID]?.removeValue(forKey: ref.identifier) {
+            if let moved = detached[seriesIdentifier]?.removeValue(forKey: ref.identifier) {
                 stored.event.exceptionDates.append(moved.original)
-                events[seriesID] = stored
+                events[seriesIdentifier] = stored
                 return
             }
             // A stale or reissued detached id: never the day match.

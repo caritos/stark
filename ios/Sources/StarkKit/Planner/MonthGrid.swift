@@ -70,7 +70,7 @@ public enum MonthGrid {
     /// last cell's day. Stepped with `calendar`, never by 86 400 seconds, so DST days are right.
     ///
     /// The cell dates come from `DateMath`, which is hard-wired to `TimeZone.current`, and
-    /// `buildAgendaItems` and `OccurrenceExpander` also use the current time zone, so `calendar`
+    /// `mergeAppleItems` (by default) and `OccurrenceExpander` also use the current time zone, so `calendar`
     /// must share the current time zone (the default does); a calendar in a different zone would
     /// shift the range by a day.
     public static func range(

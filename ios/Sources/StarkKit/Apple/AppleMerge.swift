@@ -10,12 +10,12 @@ import Foundation
 /// can never collide with Stark's UUIDs. `range` is the display range; open reminders
 /// of any age are considered (EventKit holds one current occurrence, so there is no run to bound).
 ///
-/// - Events: one row per day spanned (same `spanDays` rule as `buildAgendaItems`; an all-day end is its last day, inclusive, as in Stark). A timed event
+/// - Events: one row per day spanned (`spanDays`'s rule; an all-day end is its last day, inclusive). A timed event
 ///   ending exactly at a midnight does not spill onto that day (its end is exclusive). Row ids are
 ///   unique: a spill-over row that would repeat a later occurrence's own row (daily overnight
 ///   series) is dropped.
 /// - Open reminders due before today are overdue at ANY age, pinned to start-of-today with the
-///   due date kept in `occurrence` (the 90-day lookback applies to Stark's own items only).
+///   due date kept in `occurrence`.
 /// - Completed reminders show on their due day and are never overdue.
 /// - Reminders without a due date are dropped (they never show in the agenda; see
 ///   `undatedAppleReminders`).

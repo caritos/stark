@@ -18,7 +18,7 @@ public struct AgendaDay: Equatable {
 /// agenda to any tapped day, not just days that happen to have items.
 ///
 /// Items are placed by the start of their `displayDate`'s day and keep their incoming order
-/// within a day (`buildAgendaItems` has already sorted them). Items whose day isn't in the range
+/// within a day (`sortAgendaItems` has already sorted them). Items whose day isn't in the range
 /// are dropped — notably an overdue-pinned reminder (its `displayDate` is the real today) when
 /// the range has been re-centred away from today.
 ///
