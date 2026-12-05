@@ -234,10 +234,10 @@ extension AppleMergeTests {
 
     @Test func overnightDailySeriesCountsOncePerDayInDensity() {
         let shifts = (10...13).map { d in event("night", start: date(d, 22), end: date(d + 1, 2)) }
-        let d = dayDensity(events: [], reminders: [], month: YearMonth(year: 2026, month0: 5), today: today,
-                           calendar: Self.cal, apple: AppleSnapshot(events: shifts, reminders: []))
+        let d = gridDensity(events: [], reminders: [], month: YearMonth(year: 2026, month0: 5), today: today,
+                            calendar: Self.cal, apple: AppleSnapshot(events: shifts, reminders: []))
         // The helper calendar is #FF0000, so each day also carries that colour (the old colourless equality had to change).
-        for day in 10...14 { #expect(d[day] == DayDensity(tasks: 0, events: 1, eventColors: [0xFF0000])) }
+        for day in 10...14 { #expect(d["2026-06-\(day)"] == DayDensity(tasks: 0, events: 1, eventColors: [0xFF0000])) }
     }
 
     private var listInfo: AppleCalendarInfo { AppleCalendarInfo(id: "list", title: "Home", accountName: "iCloud", colorHex: nil, isReminderList: true) }

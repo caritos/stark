@@ -132,16 +132,6 @@ struct PlannerAppleWriteTests {
         #expect(year["2026-08-02"]?.tasks == 1)
     }
 
-    @Test("local-only densities are unchanged by the Apple path")
-    func localDensityUnchanged() {
-        let today = at(6, 15, 10)
-        let r = Reminder(id: "r", title: "R", dueDate: at(8, 2, 9))
-        let plan = PlanBlock(reminderID: "r", occurrence: at(8, 2, 9), start: at(6, 20, 9), minutes: 30)
-        let grid = gridDensity(events: [], reminders: [r], month: YearMonth(year: 2026, month0: 5), today: today,
-                               calendar: cal, plans: [plan])
-        #expect(grid == ["2026-06-20": DayDensity(tasks: 1, events: 0)])
-    }
-
     // MARK: Undated display
 
     func appleRow(due: Date?, occurrence: Date) -> AgendaItem {

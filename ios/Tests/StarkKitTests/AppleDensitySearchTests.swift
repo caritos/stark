@@ -28,27 +28,11 @@ struct AppleDensitySearchTests {
         #expect(d["2026-06-20"] == DayDensity(tasks: 1, events: 0))
     }
 
-    @Test func dayDensityCountsApple() {
-        let snap = AppleSnapshot(events: [appleEvent(start: date(6, 10, 9))], reminders: [])
-        let d = dayDensity(events: [], reminders: [], month: YearMonth(year: 2026, month0: 5), today: today, calendar: cal, apple: snap)
-        #expect(d[10] == DayDensity(tasks: 0, events: 1))
-    }
-
     @Test func yearDensityCountsApple() {
         let snap = AppleSnapshot(events: [appleEvent(start: date(3, 4, 9))], reminders: [appleReminder(due: date(11, 20, 9))])
         let d = yearDensity(events: [], reminders: [], year: 2026, today: today, calendar: cal, apple: snap)
         #expect(d["2026-03-04"]?.events == 1)
         #expect(d["2026-11-20"]?.tasks == 1)
-    }
-
-    @Test func existingCallsUnchangedWithEmptySnapshot() {
-        let stark = Event(id: "AAAA", title: "Mine", start: date(6, 10, 9), end: date(6, 10, 10))
-        let month = YearMonth(year: 2026, month0: 5)
-        let without = gridDensity(events: [stark], reminders: [], month: month, today: today, calendar: cal)
-        let with = gridDensity(events: [stark], reminders: [], month: month, today: today, calendar: cal,
-                               apple: AppleSnapshot(events: [], reminders: []))
-        #expect(without == with)
-        #expect(without["2026-06-10"] == DayDensity(tasks: 0, events: 1))
     }
 
     @Test func searchFindsAppleEventByTitle() {

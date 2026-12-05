@@ -3,7 +3,7 @@ import Testing
 import Foundation
 @testable import StarkKit
 
-// Serialized so the three migrated-dataset timing tests never compete for the CPU with each other.
+// Serialized so the two large-snapshot timing tests never compete for the CPU with each other.
 @Suite("AgendaDensity", .serialized)
 struct AgendaDensityTests {
     private let cal = Calendar(identifier: .gregorian)
@@ -18,27 +18,28 @@ struct AgendaDensityTests {
         return (calendar ?? cal).date(from: DateComponents(year: c.year, month: c.month0 + 1, day: c.day, hour: hour, minute: minute, second: second))!
     }
 
+    /// `gridDensity` for `month`, cut down to the month's own days and keyed by day of month.
     private func density(
-        events: [Event] = [],
-        reminders: [Reminder] = [],
+        events: [AppleCalendarEvent] = [],
+        reminders: [AppleReminder] = [],
         month: YearMonth? = nil,
         calendar: Calendar? = nil
     ) -> [Int: DayDensity] {
-        dayDensity(
-            events: events,
-            reminders: reminders,
-            month: month ?? september2026,
-            today: today,
-            calendar: calendar ?? cal
-        )
+        let month = month ?? september2026
+        let prefix = String(DateMath.isoDate(year: month.year, month0: month.month0, day: 1).prefix(8))
+        let grid = gridDensity(events: [], reminders: [], month: month, today: today, calendar: calendar ?? cal,
+                               apple: AppleFixtures.snapshot(events: events, reminders: reminders))
+        return Dictionary(uniqueKeysWithValues: grid.compactMap { iso, counts in
+            iso.hasPrefix(prefix) ? Int(iso.suffix(2)).map { ($0, counts) } : nil
+        })
     }
 
-    private func event(_ id: String, _ iso: String, hour: Int = 10, recurrence: RecurrenceRule? = nil, exceptions: [Date] = []) -> Event {
-        Event(id: id, title: id, start: dt(iso, hour: hour, minute: 0), recurrence: recurrence, exceptionDates: exceptions)
+    private func event(_ id: String, _ iso: String, hour: Int = 10) -> AppleCalendarEvent {
+        AppleFixtures.event(id, title: id, start: dt(iso, hour: hour, minute: 0))
     }
 
-    private func reminder(_ id: String, _ iso: String, hour: Int = 10, completed: Bool = false, recurrence: RecurrenceRule? = nil) -> Reminder {
-        Reminder(id: id, title: id, dueDate: dt(iso, hour: hour, minute: 0), isCompleted: completed, recurrence: recurrence)
+    private func reminder(_ id: String, _ iso: String, hour: Int = 10, completed: Bool = false) -> AppleReminder {
+        AppleFixtures.reminder(id, title: id, due: dt(iso, hour: hour, minute: 0), isCompleted: completed)
     }
 
     // MARK: - Basic counting
@@ -90,7 +91,7 @@ struct AgendaDensityTests {
 
     @Test("a reminder without a due date has no day to count on")
     func undatedReminder() {
-        #expect(density(reminders: [Reminder(title: "Someday")]).isEmpty)
+        #expect(density(reminders: [AppleFixtures.reminder(title: "Someday")]).isEmpty)
     }
 
     // MARK: - Overdue
@@ -101,7 +102,7 @@ struct AgendaDensityTests {
         #expect(result == [20: DayDensity(tasks: 1, events: 0)])
     }
 
-    @Test("an overdue reminder from the previous month still counts on today (inside the lookback)")
+    @Test("an overdue reminder from the previous month still counts on today (any age)")
     func overdueFromPreviousMonthCountsOnToday() {
         let result = density(reminders: [reminder("r", "2026-08-25")])
         #expect(result == [20: DayDensity(tasks: 1, events: 0)])
@@ -118,47 +119,6 @@ struct AgendaDensityTests {
     func dueTodayCountsOnce() {
         let result = density(reminders: [reminder("later", "2026-09-20", hour: 15), reminder("earlier", "2026-09-20", hour: 8)])
         #expect(result == [20: DayDensity(tasks: 2, events: 0)])
-    }
-
-    @Test("an open weekly reminder counts only on today; its upcoming occurrences are hidden (#107)")
-    func weeklyReminderOverdue() {
-        // Mondays from 2026-08-03: misses through 2026-09-14, then upcoming 09-21 and 09-28.
-        let weekly = reminder("w", "2026-08-03", recurrence: RecurrenceRule(frequency: .weekly))
-        let result = density(reminders: [weekly])
-        #expect(result == [20: DayDensity(tasks: 1, events: 0)])
-    }
-
-    // MARK: - Recurrence
-
-    @Test("a weekly event counts on every matching day of the month")
-    func weeklyEvent() {
-        // 2026-09-07 is a Monday.
-        let weekly = event("w", "2026-09-07", recurrence: RecurrenceRule(frequency: .weekly))
-        let result = density(events: [weekly])
-        #expect(Set(result.keys) == [7, 14, 21, 28])
-        #expect(result.values.allSatisfy { $0 == DayDensity(tasks: 0, events: 1) })
-    }
-
-    @Test("a recurring event's exception date is not counted")
-    func weeklyEventException() {
-        let weekly = event("w", "2026-09-07", recurrence: RecurrenceRule(frequency: .weekly), exceptions: [dt("2026-09-21", hour: 10, minute: 0)])
-        let result = density(events: [weekly])
-        #expect(Set(result.keys) == [7, 14, 28])
-    }
-
-    @Test("a recurring event that started years ago still lands on the right days of this month")
-    func longRunningRecurringEvent() {
-        // 2020-01-06 is a Monday, so it recurs on September 2026's Mondays.
-        let weekly = event("w", "2020-01-06", recurrence: RecurrenceRule(frequency: .weekly))
-        #expect(Set(density(events: [weekly]).keys) == [7, 14, 21, 28])
-    }
-
-    @Test("a monthly event on the 31st clamps to the last day of shorter months")
-    func monthlyClamp() {
-        let monthly = event("m", "2026-01-31", recurrence: RecurrenceRule(frequency: .monthly))
-        #expect(Set(density(events: [monthly], month: YearMonth(year: 2027, month0: 1)).keys) == [28])
-        #expect(Set(density(events: [monthly], month: YearMonth(year: 2028, month0: 1)).keys) == [29])
-        #expect(Set(density(events: [monthly], month: YearMonth(year: 2026, month0: 9)).keys) == [31])
     }
 
     // MARK: - Any month, calendar edges
@@ -179,12 +139,6 @@ struct AgendaDensityTests {
             15: DayDensity(tasks: 0, events: 1),
             16: DayDensity(tasks: 1, events: 0),
         ])
-
-        // Weekly event anchored 2026-09-07 (Monday) recurs on every Monday of March 2030.
-        // (Mondays are 2030-03-04, 11, 18 and 25: 2030-03-01 is a Friday.)
-        let mondays: Set<Int> = [4, 11, 18, 25]
-        let weekly = event("w", "2026-09-07", recurrence: RecurrenceRule(frequency: .weekly))
-        #expect(Set(density(events: [weekly], month: future).keys) == mondays)
 
         let pastResult = density(events: [event("e", "2019-01-31", hour: 23)], month: past)
         #expect(pastResult == [31: DayDensity(tasks: 0, events: 1)])
@@ -224,10 +178,10 @@ struct AgendaDensityTests {
         let events = [
             event("first-morning", "2026-09-01", hour: 8),
             event("last-late", "2026-09-30", hour: 23),
-            Event(id: "midnight", title: "midnight", start: dt("2026-09-01", hour: 0, minute: 0)),
-            Event(id: "last-second", title: "last second", start: dt("2026-09-30", hour: 23, minute: 59, second: 59)),
-            Event(id: "prev-last-second", title: "before", start: dt("2026-08-31", hour: 23, minute: 59, second: 59)),
-            Event(id: "next-midnight", title: "after", start: dt("2026-10-01", hour: 0, minute: 0)),
+            AppleFixtures.event("midnight", start: dt("2026-09-01", hour: 0, minute: 0)),
+            AppleFixtures.event("last-second", start: dt("2026-09-30", hour: 23, minute: 59, second: 59)),
+            AppleFixtures.event("prev-last-second", start: dt("2026-08-31", hour: 23, minute: 59, second: 59)),
+            AppleFixtures.event("next-midnight", start: dt("2026-10-01", hour: 0, minute: 0)),
         ]
         let result = density(events: events)
         #expect(result == [
@@ -248,10 +202,10 @@ struct AgendaDensityTests {
     }
 
     /// One event at `hour:minute` on every day of the month, built with the New York calendar.
-    private func dailyEvents(year: Int, month: Int, days: Int, hour: Int, minute: Int) -> [Event] {
+    private func dailyEvents(year: Int, month: Int, days: Int, hour: Int, minute: Int) -> [AppleCalendarEvent] {
         (1...days).map { day in
             let start = newYork.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
-            return Event(id: "e-\(hour)-\(minute)-\(day)", title: "e", start: start)
+            return AppleFixtures.event("e-\(hour)-\(minute)-\(day)", start: start)
         }
     }
 
@@ -287,8 +241,8 @@ struct AgendaDensityTests {
 
         // Neighbouring months' edge events must not leak in around the transition.
         let neighbours = [
-            Event(id: "oct", title: "oct", start: newYork.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 23, minute: 30))!),
-            Event(id: "dec", title: "dec", start: newYork.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 0, minute: 30))!),
+            AppleFixtures.event("oct", start: newYork.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 23, minute: 30))!),
+            AppleFixtures.event("dec", start: newYork.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 0, minute: 30))!),
         ]
         #expect(density(events: neighbours, month: november, calendar: newYork).isEmpty)
     }
@@ -318,68 +272,44 @@ struct AgendaDensityTests {
 
     // MARK: - Performance
 
-    /// The migrated data: ~3,300 events (371 recurring) and ~5,000 reminders. Deterministic
+    /// A large Apple snapshot: 3,300 event occurrences and 5,000 reminders. Deterministic
     /// (no randomness) so a failure is reproducible.
-    private func migratedDataset() -> (events: [Event], reminders: [Reminder]) {
-        let rules: [RecurrenceRule.Frequency] = [.weekly, .monthly, .yearly]
-        var events: [Event] = []
+    private func largeSnapshot() -> AppleSnapshot {
+        var events: [AppleCalendarEvent] = []
         for index in 0..<3_300 {
-            // Spread anchors over 2019-2026, days 1...28 so every month has every day.
-            let year = 2019 + index % 8
+            // Spread over 2019-2030, days 1...28, so every month of every year has events.
+            let year = 2019 + (index / 84) % 12
             let month = 1 + index % 12
             let day = 1 + index % 28
             let iso = String(format: "%04d-%02d-%02d", year, month, day)
-            let recurrence: RecurrenceRule? = index < 371 ? RecurrenceRule(frequency: rules[index % 3]) : nil
-            events.append(Event(id: "e\(index)", title: "Event \(index)", start: dt(iso, hour: index % 24, minute: 0), recurrence: recurrence))
+            events.append(AppleFixtures.event("e\(index)", title: "Event \(index)", start: dt(iso, hour: index % 24, minute: 0)))
         }
 
-        var reminders: [Reminder] = []
+        var reminders: [AppleReminder] = []
         for index in 0..<5_000 {
             let year = 2024 + index % 4
             let month = 1 + index % 12
             let day = 1 + index % 28
             let iso = String(format: "%04d-%02d-%02d", year, month, day)
-            // ~4% recurring (weekly/monthly, incomplete), the rest one-offs, 60% completed.
-            let recurrence: RecurrenceRule? = index % 25 == 0 ? RecurrenceRule(frequency: rules[index % 2]) : nil
-            let completed = recurrence == nil && index % 5 < 3
-            reminders.append(Reminder(id: "r\(index)", title: "Reminder \(index)", dueDate: dt(iso, hour: index % 24, minute: 30), isCompleted: completed, recurrence: recurrence))
+            // ~4% repeating (open), the rest one-offs, 60% completed.
+            let isRecurring = index % 25 == 0
+            let completed = !isRecurring && index % 5 < 3
+            reminders.append(AppleFixtures.reminder("r\(index)", title: "Reminder \(index)",
+                                                    due: dt(iso, hour: index % 24, minute: 30),
+                                                    isCompleted: completed, isRecurring: isRecurring))
         }
-        return (events, reminders)
+        return AppleFixtures.snapshot(events: events, reminders: reminders)
     }
 
-    @Test("a month over the migrated dataset (3,300 events incl. 371 recurring, 5,000 reminders) computes well under 2s")
-    func largeDatasetTiming() {
-        let (events, reminders) = migratedDataset()
-        #expect(events.filter { $0.recurrence != nil }.count == 371)
-
-        let clock = ContinuousClock()
-        // Today's month (overdue lookback in play), a nearby future month, a month far in the
-        // future (recurring reminders walk the longest), and a month in the past.
-        let months = [
-            YearMonth(year: 2026, month0: 8),
-            YearMonth(year: 2026, month0: 9),
-            YearMonth(year: 2028, month0: 5),
-            YearMonth(year: 2025, month0: 2),
-        ]
-        for month in months {
-            var result: [Int: DayDensity] = [:]
-            let elapsed = clock.measure {
-                result = dayDensity(events: events, reminders: reminders, month: month, today: today, calendar: cal)
-            }
-            #expect(elapsed < .seconds(2), "\(month) took \(elapsed)")
-            #expect(!result.isEmpty)
-            #expect(result.keys.allSatisfy { (1...31).contains($0) })
-        }
-    }
-
-    @Test("the month grid's gridDensity over the migrated dataset (whole 42-cell range) computes well under 2s")
+    @Test("the month grid's gridDensity over a large snapshot (3,300 events, 5,000 reminders) computes well under 2s")
     func largeDatasetGridDensityTiming() {
-        let (events, reminders) = migratedDataset()
-        #expect(events.filter { $0.recurrence != nil }.count == 371)
+        let snapshot = largeSnapshot()
+        #expect(snapshot.events.count == 3_300)
+        #expect(snapshot.reminders.count == 5_000)
 
         let clock = ContinuousClock()
-        // Same spread of months as `largeDatasetTiming`: today's month (overdue lookback in
-        // play), a nearby future month, a month far in the future, and a month in the past.
+        // Today's month (overdue reminders in play), a nearby future month, a month far in the
+        // future, and a month in the past.
         let months = [
             YearMonth(year: 2026, month0: 8),
             YearMonth(year: 2026, month0: 9),
@@ -389,7 +319,7 @@ struct AgendaDensityTests {
         for month in months {
             var result: [String: DayDensity] = [:]
             let elapsed = clock.measure {
-                result = gridDensity(events: events, reminders: reminders, month: month, today: today, calendar: cal)
+                result = gridDensity(events: [], reminders: [], month: month, today: today, calendar: cal, apple: snapshot)
             }
             #expect(elapsed < .seconds(2), "\(month) took \(elapsed)")
             #expect(!result.isEmpty)
@@ -397,18 +327,16 @@ struct AgendaDensityTests {
         }
     }
 
-    @Test("the year view's yearDensity over the migrated dataset (a whole year) computes well under 2s")
+    @Test("the year view's yearDensity over a large snapshot (a whole year) computes well under 2s")
     func largeDatasetYearDensityTiming() {
-        let (events, reminders) = migratedDataset()
-        #expect(events.filter { $0.recurrence != nil }.count == 371)
+        let snapshot = largeSnapshot()
 
         let clock = ContinuousClock()
-        // Today's year (overdue lookback in play), the year before it, and years in the future
-        // (recurring reminders would otherwise be expanded across the whole gap from today).
+        // Today's year (overdue reminders in play), the year before it, and years in the future.
         for year in [2026, 2025, 2027, 2028, 2030] {
             var result: [String: DayDensity] = [:]
             let elapsed = clock.measure {
-                result = yearDensity(events: events, reminders: reminders, year: year, today: today, calendar: cal)
+                result = yearDensity(events: [], reminders: [], year: year, today: today, calendar: cal, apple: snapshot)
             }
             #expect(elapsed < .seconds(2), "\(year) took \(elapsed)")
             #expect(!result.isEmpty)
