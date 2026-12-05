@@ -13,6 +13,7 @@ import StarkKit
 /// simplicity.
 struct SearchView: View {
     @Environment(AppleOverlayModel.self) private var overlay
+    @Environment(ErrorCenter.self) private var errors
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var isLoadingHistory = true
@@ -25,6 +26,13 @@ struct SearchView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                // The main screen's error banner (`ErrorCenter`: a checkbox completion that failed to
+                // commit, a plan read that failed) is covered by this sheet: show it here too.
+                if let error = errors.message {
+                    SheetErrorBanner(text: error) { errors.dismiss() }
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.top, Spacing.sm)
+                }
                 TextField("Search", text: $query)
                     .focused($searchFocused)
                     .foregroundStyle(Colors.text)

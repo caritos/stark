@@ -10,6 +10,7 @@ import StarkKit
 /// lookback), so completions exist for weeks older than the agenda's window; released on close.
 struct WeeklyReviewView: View {
     @Environment(AppleOverlayModel.self) private var overlay
+    @Environment(ErrorCenter.self) private var errors
     @Environment(\.dismiss) private var dismiss
     @State private var weekStart: Date
     @State private var selectedItem: AgendaItem?
@@ -39,6 +40,16 @@ struct WeeklyReviewView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Colors.background)
+            // The main screen's error banner (`ErrorCenter`: a checkbox completion that failed to
+            // commit, a plan read that failed) is covered by this sheet: show it here too.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let error = errors.message {
+                    SheetErrorBanner(text: error) { errors.dismiss() }
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.vertical, Spacing.sm)
+                        .background(Colors.background)
+                }
+            }
             .navigationTitle("Weekly Review")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
