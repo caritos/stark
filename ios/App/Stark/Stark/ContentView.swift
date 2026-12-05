@@ -117,6 +117,22 @@ struct ContentView: View {
                 .accessibilityLabel(error)
                 .accessibilityHint("Dismisses the message.")
             }
+            // The first Apple fetch timed out: the calendar may look empty, so say why. It goes
+            // away by itself once a later fetch lands (`FirstLoadTracker`).
+            if overlay.access == .granted, let problem = overlay.firstLoad.problem {
+                Button {
+                    overlay.dismissFirstLoadProblem()
+                } label: {
+                    Text(problem)
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .padding(Spacing.sm)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Colors.accent)
+                }
+                .accessibilityLabel(problem)
+                .accessibilityHint("Dismisses the message.")
+            }
             // Without full access Stark cannot show or keep Apple items: say why and ask (or point
             // to iOS Settings). Nothing else can show without it (Stark keeps no items of its own).
             if overlay.access != .granted {

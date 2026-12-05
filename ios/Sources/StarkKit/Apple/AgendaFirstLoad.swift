@@ -7,16 +7,37 @@ import Foundation
 /// "No Events" under every day and then jump when the rows arrive. While waiting (only with full
 /// access: without it the access screen shows at once), the agenda shows a quiet loading state
 /// instead and is revealed only once it has been scrolled to today. A failed first fetch ends the
-/// wait too, so a failure never leaves a spinner on screen.
+/// wait too, so a failure never leaves a spinner on screen, and so does a first fetch that takes
+/// too long (`FirstLoadTracker`), which leaves its message in `problem`.
 public struct AgendaFirstLoad: Equatable, Sendable {
-    /// True once any fetch has finished, landed or failed. Never goes back to false.
+    /// True once any fetch has finished, landed or failed, or the wait timed out. Never goes back
+    /// to false.
     public private(set) var hasFinishedOnce = false
+    /// Shown above the calendar while set: why it may look empty (the first fetch timed out).
+    public private(set) var problem: String?
 
     public init() {}
 
     /// A fetch finished (its result applied, or it failed).
     public mutating func fetchFinished() {
         hasFinishedOnce = true
+    }
+
+    /// A fetch's result was applied: the wait is over and any problem is resolved.
+    public mutating func fetchLanded() {
+        hasFinishedOnce = true
+        problem = nil
+    }
+
+    /// The first fetch took too long: end the wait and say so. No effect once finished.
+    public mutating func timedOut(message: String) {
+        guard !hasFinishedOnce else { return }
+        hasFinishedOnce = true
+        problem = message
+    }
+
+    public mutating func dismissProblem() {
+        problem = nil
     }
 
     /// The loading state shows: access is granted and no fetch has finished yet.

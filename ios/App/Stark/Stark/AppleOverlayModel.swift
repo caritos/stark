@@ -36,8 +36,9 @@ final class AppleOverlayModel {
     }
     /// The filtered items for the agenda; empty unless access is granted.
     private(set) var snapshot = AppleSnapshot(events: [], reminders: [])
-    /// Whether the first fetch after launch (or after access was granted) has finished, landed or
-    /// failed: until then the agenda shows a loading state instead of empty days.
+    /// Whether the first fetch after launch (or after access was granted) has finished, landed,
+    /// failed or timed out: until then the agenda shows a loading state instead of empty days.
+    /// `firstLoad.problem` says why the calendar may look empty (`FirstLoadTracker`).
     private(set) var firstLoad = AgendaFirstLoad()
 
     @ObservationIgnored private let provider: AppleItemProvider
@@ -53,6 +54,8 @@ final class AppleOverlayModel {
     /// Only the newest reload's result is applied, and a superseded `reload` returns only once
     /// the newest one has landed (bounded; see `LatestReloadGate`).
     @ObservationIgnored private let gate = LatestReloadGate()
+    /// Ends the first-load wait with a message if the first fetch hangs; writes `firstLoad`.
+    @ObservationIgnored private let firstLoadTracker: FirstLoadTracker
     @ObservationIgnored private var changeTask: Task<Void, Never>?
     @ObservationIgnored private var focusTask: Task<Void, Never>?
     /// Birth years of the shown Birthdays-calendar events, read from Contacts after the snapshot
@@ -66,9 +69,14 @@ final class AppleOverlayModel {
         self.defaults = defaults
         self.widgetDefaults = widgetDefaults
         self.birthYears = BirthYearCache(lookup: birthYearLookup)
+        self.firstLoadTracker = FirstLoadTracker()
         selection = AppleSelection(excludedIDs: Set(defaults.stringArray(forKey: Key.excluded) ?? []))
         access = provider.accessState()
         mirrorSelectionForWidget()
+        firstLoadTracker.onChange = { [weak self] state in
+            if let problem = state.problem { Self.log.error("Apple overlay first load: \(problem, privacy: .public)") }
+            self?.firstLoad = state
+        }
         observeStoreChanges()
         observeFocusFilter()
     }
@@ -136,6 +144,7 @@ final class AppleOverlayModel {
     /// Drops any in-flight reload's result and empties the snapshot.
     private func clearSnapshot() {
         gate.invalidate()
+        firstLoadTracker.cancelTimeout()
         emptySnapshots()
     }
 
@@ -193,6 +202,7 @@ final class AppleOverlayModel {
             byAdding: .day, value: -AgendaWindow.overdueLookbackDays, to: display.lowerBound) ?? display.lowerBound
         let reminderRange = reminderStart...display.upperBound
         let provider = self.provider
+        if access == .granted { firstLoadTracker.fetchStarted() } else { firstLoadTracker.cancelTimeout() }
         await gate.run(
             active: access == .granted,
             fetch: { [weak self] in
@@ -203,23 +213,22 @@ final class AppleOverlayModel {
             apply: { [weak self] result in
                 self?.fetched = result
                 self?.applySelection()
-                self?.markFirstLoadFinished()
+                self?.firstLoadTracker.fetchLanded()
             },
             failed: { [weak self] error in
                 Self.log.error("Apple overlay fetch failed: \(error.localizedDescription, privacy: .public)")
-                self?.markFirstLoadFinished()
+                self?.firstLoadTracker.fetchFailed()
             },
             clear: { self.emptySnapshots() }
         )
     }
 
-    // MARK: - Private
-
-    /// Writes only the first time, so later fetches never redraw the screens reading it.
-    private func markFirstLoadFinished() {
-        guard !firstLoad.hasFinishedOnce else { return }
-        firstLoad.fetchFinished()
+    /// The owner tapped the first-load message away.
+    func dismissFirstLoadProblem() {
+        firstLoadTracker.dismissProblem()
     }
+
+    // MARK: - Private
 
     private func refreshCalendars() async {
         guard access == .granted else { return }
