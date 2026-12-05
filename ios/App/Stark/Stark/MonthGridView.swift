@@ -40,8 +40,8 @@ struct MonthGridView: View {
     @State private var visibleMonth = YearMonth(date: Date())
     /// The last computed density, tagged with the month it belongs to. Recomputed only when its
     /// inputs change (see `DensityInputs`), never in `body`: `body` re-runs on unrelated updates
-    /// (a pending-completion tick, a sheet opening) and the computation walks every recurring
-    /// event and reminder.
+    /// (a pending-completion tick, a sheet opening) and the computation walks the whole Apple
+    /// snapshot.
     @State private var density: DensitySnapshot?
     /// Passed in (not read from `Date()` here) so the highlight moves when the day changes.
     let today: Date
@@ -136,15 +136,13 @@ struct MonthGridView: View {
         // (the id changed while it ran) is dropped.
         .task(id: densityInputs) {
             let inputs = densityInputs
-            let events = inputs.events
-            let reminders = inputs.reminders
             let plans = inputs.plans
             let apple = inputs.apple
             let today = inputs.today
             let month = inputs.month
             let (year, month0) = (month.year, month.month0)
             let days = await Task.detached(priority: .userInitiated) {
-                gridDensity(events: events, reminders: reminders, month: YearMonth(year: year, month0: month0), today: today, plans: plans, apple: apple)
+                gridDensity(month: YearMonth(year: year, month0: month0), today: today, plans: plans, apple: apple)
             }.value
             guard !Task.isCancelled else { return }
             density = DensitySnapshot(month: month, days: days)
@@ -200,8 +198,6 @@ struct MonthGridView: View {
     private struct DensityInputs: Equatable {
         let month: YearMonth
         let today: Date
-        let events: [Event]
-        let reminders: [Reminder]
         let plans: [PlanBlock]
         let apple: AppleSnapshot
     }
@@ -213,7 +209,7 @@ struct MonthGridView: View {
     }
 
     private var densityInputs: DensityInputs {
-        DensityInputs(month: visibleMonth, today: today, events: [], reminders: [],
+        DensityInputs(month: visibleMonth, today: today,
                       plans: planCache.applePlans,
                       apple: overlay.snapshot)
     }

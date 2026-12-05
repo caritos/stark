@@ -27,7 +27,7 @@ struct AgendaDensityTests {
     ) -> [Int: DayDensity] {
         let month = month ?? september2026
         let prefix = String(DateMath.isoDate(year: month.year, month0: month.month0, day: 1).prefix(8))
-        let grid = gridDensity(events: [], reminders: [], month: month, today: today, calendar: calendar ?? cal,
+        let grid = gridDensity(month: month, today: today, calendar: calendar ?? cal,
                                apple: AppleFixtures.snapshot(events: events, reminders: reminders))
         return Dictionary(uniqueKeysWithValues: grid.compactMap { iso, counts in
             iso.hasPrefix(prefix) ? Int(iso.suffix(2)).map { ($0, counts) } : nil
@@ -319,7 +319,7 @@ struct AgendaDensityTests {
         for month in months {
             var result: [String: DayDensity] = [:]
             let elapsed = clock.measure {
-                result = gridDensity(events: [], reminders: [], month: month, today: today, calendar: cal, apple: snapshot)
+                result = gridDensity(month: month, today: today, calendar: cal, apple: snapshot)
             }
             #expect(elapsed < .seconds(2), "\(month) took \(elapsed)")
             #expect(!result.isEmpty)
@@ -336,7 +336,7 @@ struct AgendaDensityTests {
         for year in [2026, 2025, 2027, 2028, 2030] {
             var result: [String: DayDensity] = [:]
             let elapsed = clock.measure {
-                result = yearDensity(events: [], reminders: [], year: year, today: today, calendar: cal, apple: snapshot)
+                result = yearDensity(year: year, today: today, calendar: cal, apple: snapshot)
             }
             #expect(elapsed < .seconds(2), "\(year) took \(elapsed)")
             #expect(!result.isEmpty)

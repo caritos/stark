@@ -19,7 +19,7 @@ struct YearDensityTests {
     }
 
     private func counts(year: Int, events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = []) -> [String: DayDensity] {
-        yearDensity(events: [], reminders: [], year: year, today: today, calendar: cal,
+        yearDensity(year: year, today: today, calendar: cal,
                     apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
 
@@ -75,7 +75,7 @@ struct YearDensityTests {
         let reminders = [reminder("r1", "2026-09-28"), reminder("r2", "2026-09-05")]
 
         let year = counts(year: 2026, events: events, reminders: reminders)
-        let grid = gridDensity(events: [], reminders: [], month: YearMonth(year: 2026, month0: 8), today: today,
+        let grid = gridDensity(month: YearMonth(year: 2026, month0: 8), today: today,
                                apple: AppleFixtures.snapshot(events: events, reminders: reminders))
 
         #expect(!grid.isEmpty)
@@ -152,7 +152,7 @@ struct YearDensityTests {
         let now = d(todayISO)
         let expected = slowCounts(snapshot: mixedSnapshot, range: YearGrid.range(year: year), today: now)
 
-        let actual = yearDensity(events: [], reminders: [], year: year, today: now, calendar: cal, apple: mixedSnapshot)
+        let actual = yearDensity(year: year, today: now, calendar: cal, apple: mixedSnapshot)
 
         #expect(!expected.isEmpty, "the dataset should put something in \(year)")
         #expect(actual == expected, "year \(year), today \(todayISO)")
@@ -170,7 +170,7 @@ struct YearDensityTests {
         let now = d(todayISO)
         let expected = slowCounts(snapshot: mixedSnapshot, range: MonthGrid.range(for: month, calendar: cal), today: now)
 
-        let actual = gridDensity(events: [], reminders: [], month: month, today: now, calendar: cal, apple: mixedSnapshot)
+        let actual = gridDensity(month: month, today: now, calendar: cal, apple: mixedSnapshot)
 
         #expect(actual == expected, "month \(month), today \(todayISO)")
     }

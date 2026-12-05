@@ -100,14 +100,12 @@ struct YearView: View {
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             let inputs = densityInputs
-            let events = inputs.events
-            let reminders = inputs.reminders
             let plans = inputs.plans
             let apple = inputs.apple
             let today = inputs.today
             let year = inputs.year
             let days = await Task.detached(priority: .userInitiated) {
-                yearDensity(events: events, reminders: reminders, year: year, today: today, plans: plans, apple: apple)
+                yearDensity(year: year, today: today, plans: plans, apple: apple)
             }.value
             guard !Task.isCancelled else { return }
             density = DensitySnapshot(year: year, days: days)
@@ -119,8 +117,6 @@ struct YearView: View {
     private struct DensityInputs: Equatable {
         let year: Int
         let today: Date
-        let events: [Event]
-        let reminders: [Reminder]
         let plans: [PlanBlock]
         let apple: AppleSnapshot
     }
@@ -132,7 +128,7 @@ struct YearView: View {
     }
 
     private var densityInputs: DensityInputs {
-        DensityInputs(year: year, today: today, events: [], reminders: [],
+        DensityInputs(year: year, today: today,
                       plans: planCache.applePlans,
                       apple: overlay.snapshot)
     }

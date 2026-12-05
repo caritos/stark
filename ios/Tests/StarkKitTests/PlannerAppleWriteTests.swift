@@ -125,9 +125,9 @@ struct PlannerAppleWriteTests {
         let apple = AppleSnapshot(events: [], reminders: [appleReminder("r1", due: due)])
         let plan = PlanBlock(reminderID: "apple-r1", occurrence: due, start: at(6, 20, 9), minutes: 30)
         let month = YearMonth(year: 2026, month0: 5)
-        let grid = gridDensity(events: [], reminders: [], month: month, today: today, calendar: cal, plans: [plan], apple: apple)
+        let grid = gridDensity(month: month, today: today, calendar: cal, plans: [plan], apple: apple)
         #expect(grid["2026-06-20"] == DayDensity(tasks: 1, events: 0))
-        let year = yearDensity(events: [], reminders: [], year: 2026, today: today, calendar: cal, plans: [plan], apple: apple)
+        let year = yearDensity(year: 2026, today: today, calendar: cal, plans: [plan], apple: apple)
         #expect(year["2026-06-20"]?.tasks == 1)
         #expect(year["2026-08-02"]?.tasks == 1)
     }

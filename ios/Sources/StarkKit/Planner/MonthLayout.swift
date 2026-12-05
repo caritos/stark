@@ -56,7 +56,7 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
     for (i, d) in days.enumerated() { indexByISO[d.iso] = i }
     func index(of date: Date) -> Int? {
         // Day in the passed calendar's zone (DateMath's own zone is TimeZone.current; callers
-        // keep the two equal, see `dayDensity`).
+        // keep the two equal, see `gridDensity`).
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         guard let y = c.year, let m = c.month, let d = c.day else { return nil }
         return indexByISO[DateMath.isoDate(year: y, month0: m - 1, day: d)]

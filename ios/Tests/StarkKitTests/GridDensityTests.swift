@@ -20,7 +20,7 @@ struct GridDensityTests {
 
     private func grid(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = [],
                       month: YearMonth? = nil, today: Date? = nil) -> [String: DayDensity] {
-        gridDensity(events: [], reminders: [], month: month ?? sept, today: today ?? self.today,
+        gridDensity(month: month ?? sept, today: today ?? self.today,
                     apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
 

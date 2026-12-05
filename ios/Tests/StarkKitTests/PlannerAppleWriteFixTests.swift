@@ -114,11 +114,11 @@ struct PlannerAppleWriteFixTests {
     func densitiesCountIt() {
         let snap = AppleSnapshot(events: [], reminders: [apple("u1", "Call bank")])
         let month = YearMonth(year: 2026, month0: 10)
-        let grid = gridDensity(events: [], reminders: [], month: month, today: today, calendar: cal,
+        let grid = gridDensity(month: month, today: today, calendar: cal,
                                plans: [undatedPlan], apple: snap)
         #expect(grid == ["2026-11-06": DayDensity(tasks: 1, events: 0)])
         // Unplanned: counted nowhere.
-        #expect(gridDensity(events: [], reminders: [], month: month, today: today, calendar: cal, apple: snap).isEmpty)
+        #expect(gridDensity(month: month, today: today, calendar: cal, apple: snap).isEmpty)
     }
 
     @Test("a planned undated reminder's row has no sentinel 'due' line")
