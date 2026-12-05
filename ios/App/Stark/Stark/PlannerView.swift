@@ -29,9 +29,9 @@ import StarkKit
 ///
 /// Data (phase 3: Apple only): the overlay's snapshot supplies the events and reminders
 /// (`DayPlanModel.make(apple:)`), `PlanCache` the sidecar's blocks (read synchronously, the
-/// draft's blocks standing in for the viewed day's while editing), and while the planner is open it registers the viewed day's
-/// range with the shared Apple fetch window (`.planner`). Done on a block completes
-/// through the router with the block's occurrence.
+/// draft's blocks standing in for the viewed day's while editing), and while the planner is
+/// open it registers the viewed day's range with the shared Apple fetch window (`.planner`).
+/// Done on a block completes through the router with the block's occurrence.
 ///
 /// Gestures: a tray chip is dragged with system drag and drop (`.draggable` onto the
 /// timeline's `.dropDestination`). A block or a timed task is lifted with a short press and

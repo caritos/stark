@@ -334,12 +334,14 @@ struct DayPlanModelTests {
 
     // MARK: Done blocks (completed planned tasks stay on the timeline)
 
-    @Test func completedPlannedTasksAreDoneBlocks() {
+    @Test func completedOneOffAndMovedOnSeriesAreDoneBlocks() {
         let planToday = at(2026, 11, 2)
         // A one-off completed in place.
         let oneOff = task("oneOff", "Write report", due: at(2026, 11, 2, 9), done: true)
         // A repeating reminder: today's occurrence was completed, so Apple left a completed copy
-        // due today and moved the series on to tomorrow.
+        // due today and moved the series on to tomorrow. The series having moved past the plan's
+        // occurrence already makes it done; the copy alone deciding it is checked in
+        // `DayHistoryTests.recurringCompletedCopyMatchesBySeriesAndDay`.
         let daily = task("daily", "Stretch", due: at(2026, 11, 3, 8), repeating: true)
         let copy = task("copy", "Stretch", due: at(2026, 11, 2, 8), done: true)
         // An earlier completed copy of the same series must not match today's plan twice.
@@ -353,6 +355,18 @@ struct DayPlanModelTests {
         #expect(model.doneBlocks.map(\.title) == ["Stretch", "Write report"])
         #expect(model.doneCount == 2)
         #expect(model.blocks.map(\.id) == ["pOpen"])
+    }
+
+    @Test func sameBlockIDTwiceIsOneBlock() {
+        // A plans list holding one block id twice (first wins) is one open block and one done block.
+        let open = task("open", "Open", due: at(2026, 11, 3))
+        let done = task("done", "Done", due: at(2026, 11, 3), done: true)
+        let pOpen = plan("pOpen", "open", occ: at(2026, 11, 3), start: at(2026, 11, 3, 9))
+        let pOpenMoved = plan("pOpen", "open", occ: at(2026, 11, 3), start: at(2026, 11, 3, 15))
+        let pDone = plan("pDone", "done", occ: at(2026, 11, 3), start: at(2026, 11, 3, 11))
+        let model = make(reminders: [open, done], plans: [pOpen, pDone, pOpenMoved, pDone])
+        #expect(model.blocks == [pOpen])
+        #expect(model.doneBlocks.map(\.id) == ["pDone"])
     }
 
     @Test func notDoneBlocks() {

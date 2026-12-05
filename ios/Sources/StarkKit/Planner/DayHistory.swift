@@ -95,7 +95,7 @@ public struct DayHistory {
     ) -> (done: [DayPlanModel.DoneBlock], open: [OpenBlock]) {
         var done: [DayPlanModel.DoneBlock] = []
         var open: [OpenBlock] = []
-        for plan in plans.sorted(by: { ($0.start, $0.id) < ($1.start, $1.id) }) {
+        for plan in DayPlanModel.uniqueByID(plans).sorted(by: { ($0.start, $0.id) < ($1.start, $1.id) }) {
             if let block = DayPlanModel.appleDoneBlock(for: plan, apple: apple, calendar: calendar) {
                 done.append(block)
             } else if let r = DayPlanModel.appleReminder(for: plan, in: apple), !r.isCompleted {

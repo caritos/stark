@@ -99,6 +99,7 @@ public struct DayPlanModel {
         apple: AppleSnapshot,
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> DayPlanModel {
+        let plans = uniqueByID(plans)
         let dayStart = calendar.startOfDay(for: day)
         let range = AgendaWindow.loadRange(around: day, calendar: calendar)
         let built = mergeAppleItems([], snapshot: apple, in: range, today: today, calendar: calendar)
@@ -173,19 +174,23 @@ public struct DayPlanModel {
 
         // Completed tasks' plans on this day (never one already shown as an open block).
         let blockIDs = Set(blocks.map(\.id))
-        var doneSeen = Set<String>()
         let doneBlocks = plans
             .filter { isOnDay($0.start) && !blockIDs.contains($0.id) }
             .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
             .compactMap { plan -> DoneBlock? in
-                guard let done = appleDoneBlock(for: plan, apple: apple, calendar: calendar),
-                      doneSeen.insert(plan.id).inserted else { return nil }
-                return done
+                appleDoneBlock(for: plan, apple: apple, calendar: calendar)
             }
 
         return DayPlanModel(day: day, tray: tray, timed: timed, allDayEvents: allDayEvents,
                             events: timedEvents, blocks: blocks, doneBlocks: doneBlocks, trayNoDate: trayNoDate,
                             calendar: calendar)
+    }
+
+    /// Each block id once, the first occurrence winning, order kept: a plans list holding one
+    /// block twice counts it once (in the planner and in `DayHistory`).
+    static func uniqueByID(_ plans: [PlanBlock]) -> [PlanBlock] {
+        var seen = Set<String>()
+        return plans.filter { seen.insert($0.id).inserted }
     }
 
     /// The Apple reminder this plan refers to (`apple-<identifier>`), or nil (not an Apple id, or

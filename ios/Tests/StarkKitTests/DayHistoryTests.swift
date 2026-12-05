@@ -38,6 +38,24 @@ struct DayHistoryTests {
         #expect(h.stats.open == 1)
     }
 
+    @Test func sameBlockIDTwiceCountsOnce() {
+        // A plans list holding one block id twice (first wins) counts once, day and week.
+        let a = task("a", "Done one", due: at(2026, 11, 2), done: true)
+        let b = task("b", "Open one", due: at(2026, 11, 2))
+        let plans = [
+            plan("p1", "a", occ: at(2026, 11, 2), start: at(2026, 11, 2, 9), minutes: 60),
+            plan("p2", "b", occ: at(2026, 11, 2), start: at(2026, 11, 2, 10)),
+            plan("p1", "a", occ: at(2026, 11, 2), start: at(2026, 11, 2, 13), minutes: 15),
+            plan("p2", "b", occ: at(2026, 11, 2), start: at(2026, 11, 2, 14)),
+        ]
+        let h = make(day: at(2026, 11, 2), reminders: [a, b], plans: plans)
+        #expect(h.stats == DayHistory.Stats(done: 1, open: 1, plannedMinutes: 90, doneMinutes: 60))
+        #expect(h.done.map(\.block.start) == [at(2026, 11, 2, 9)])
+        let week = DayHistory.weekStats(containing: at(2026, 11, 2), today: today, plans: plans,
+                                        apple: AppleFixtures.snapshot(reminders: [a, b]), calendar: cal)
+        #expect(week == h.stats)
+    }
+
     @Test func deletedReminderIgnored() {
         let h = make(day: at(2026, 11, 2), reminders: [],
                      plans: [plan("p1", "gone", occ: at(2026, 11, 2), start: at(2026, 11, 2, 9))])
@@ -57,8 +75,9 @@ struct DayHistoryTests {
 
     @Test func recurringCompletedCopyMatchesBySeriesAndDay() {
         let day = at(2026, 11, 2)
-        // Nov 2 was completed (Apple left a copy due Nov 2); the series is open on Nov 3.
-        let master = task("daily", "Stretch", due: at(2026, 11, 3, 8), repeating: true)
+        // The master still reads due Nov 2, so only the completed copy (due Nov 2) makes the Nov 2
+        // plan done; with no copy for Nov 3, that plan stays open.
+        let master = task("daily", "Stretch", due: at(2026, 11, 2, 8), repeating: true)
         let copy = task("copy", "Stretch", due: at(2026, 11, 2, 8), done: true)
         let h = make(day: day, reminders: [master, copy], plans: [
             plan("p1", "daily", occ: at(2026, 11, 2, 8), start: at(2026, 11, 2, 8)),
