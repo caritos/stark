@@ -28,7 +28,7 @@ struct AppleWritableTests {
         let writable = AppleReminder(id: "r", title: "Call", notes: nil, due: when, dueHasTime: true,
                                      isCompleted: false, completedAt: nil, priority: nil,
                                      calendar: info(reminders: true))
-        let merged = mergeAppleItems([], snapshot: AppleSnapshot(events: [readOnly], reminders: [writable]),
+        let merged = mergeAppleItems(snapshot: AppleSnapshot(events: [readOnly], reminders: [writable]),
                                      in: when.addingTimeInterval(-86_400)...when.addingTimeInterval(86_400),
                                      today: when)
         #expect(merged.count == 2)

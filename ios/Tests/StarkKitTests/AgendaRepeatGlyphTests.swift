@@ -14,7 +14,7 @@ struct AgendaRepeatGlyphTests {
         let reminder = AppleReminder(id: "r1", title: "Stretch", notes: nil, due: due, dueHasTime: true,
                                      isCompleted: false, completedAt: nil, priority: nil, calendar: list,
                                      isRecurring: recurring)
-        return mergeAppleItems([], snapshot: AppleSnapshot(events: [], reminders: [reminder]),
+        return mergeAppleItems(snapshot: AppleSnapshot(events: [], reminders: [reminder]),
                                in: AgendaWindow.range(around: today, calendar: cal), today: today, calendar: cal)
     }
 

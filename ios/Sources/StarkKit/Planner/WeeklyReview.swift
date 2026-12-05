@@ -81,7 +81,6 @@ public struct WeeklyReview: Equatable {
     ///   reminders are in no week, and events add nothing.
     public static func summary(
         weekStarting weekStart: Date,
-        today: Date,
         apple: AppleSnapshot,
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> WeeklyReview {

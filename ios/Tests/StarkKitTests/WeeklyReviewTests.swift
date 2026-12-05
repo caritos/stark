@@ -102,8 +102,8 @@ struct WeeklyReviewTests {
     // MARK: - Summary
 
     private func summary(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = [],
-                         week: String, now: String) -> WeeklyReview {
-        WeeklyReview.summary(weekStarting: dt(week, hour: 0), today: dt(now, hour: 10),
+                         week: String) -> WeeklyReview {
+        WeeklyReview.summary(weekStarting: dt(week, hour: 0),
                              apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
 
@@ -123,7 +123,7 @@ struct WeeklyReviewTests {
             open("o1", "Open", due: dt("2026-09-24")),
             open("x", "Next week", due: dt("2026-09-28")),
             done("y", "Old", on: dt("2026-09-19")),
-        ], week: "2026-09-20", now: "2026-09-27")
+        ], week: "2026-09-20")
 
         #expect(s.completed.map(\.title) == ["Done early", "Done late"])
         #expect(s.open.map(\.title) == ["Open"])
@@ -135,29 +135,29 @@ struct WeeklyReviewTests {
             open("a", "In", due: dt("2026-09-26", hour: 23, minute: 59)),
             open("b", "Out", due: dt("2026-09-27", hour: 0)),
             open("c", "First", due: dt("2026-09-20", hour: 0)),
-        ], week: "2026-09-20", now: "2026-09-27")
+        ], week: "2026-09-20")
         #expect(Set(s.open.map(\.title)) == ["In", "First"])
     }
 
     @Test("an overdue reminder is bucketed by its real due date, not today")
     func overdueByRealDate() {
         let missed = open("m", "Missed Tuesday", due: dt("2026-09-22"))
-        // Today is two weeks later: the reminder still belongs to the Tuesday week.
-        let past = summary(reminders: [missed], week: "2026-09-20", now: "2026-10-05")
+        // The reminder belongs to the Tuesday week, however long ago that was.
+        let past = summary(reminders: [missed], week: "2026-09-20")
         #expect(past.open.map(\.title) == ["Missed Tuesday"])
         #expect(past.open.first?.occurrence == dt("2026-09-22"))
         #expect(past.open.first?.displayDate == dt("2026-09-22"))
         // Review rows are never marked overdue or pinned to today.
         #expect(past.open.first?.isOverdue == false)
-        let current = summary(reminders: [missed], week: "2026-10-04", now: "2026-10-05")
-        #expect(current.open.isEmpty)
+        let later = summary(reminders: [missed], week: "2026-10-04")
+        #expect(later.open.isEmpty)
     }
 
     @Test("events add nothing to the review: no attended count (phase 3, spec decision 3)")
     func eventsAddNothing() {
         let gym = AppleFixtures.event("e1", title: "Gym", start: dt("2026-09-22", hour: 18))
         let plain = AppleFixtures.event("e3", title: "Plain", start: dt("2026-09-24", hour: 18))
-        let s = summary(events: [gym, plain], week: "2026-09-20", now: "2026-10-05")
+        let s = summary(events: [gym, plain], week: "2026-09-20")
         #expect(s.completed.isEmpty && s.open.isEmpty)
         #expect(!s.shareText().contains("attended"))
     }
@@ -165,7 +165,7 @@ struct WeeklyReviewTests {
     @Test("a week straddling a month boundary includes both months")
     func monthBoundary() {
         let s = summary(reminders: [open("b", "Oct 2", due: dt("2026-10-02")), open("a", "Sep 30", due: dt("2026-09-30"))],
-                        week: "2026-09-27", now: "2026-09-28")
+                        week: "2026-09-27")
         #expect(s.open.map(\.title) == ["Sep 30", "Oct 2"])
         #expect(iso(s.range.upperBound) == "2026-10-03")
     }
@@ -173,7 +173,7 @@ struct WeeklyReviewTests {
     @Test("summary labels")
     func labels() {
         let s = summary(reminders: [done("d", "D", on: dt("2026-09-21")), open("o", "O", due: dt("2026-09-22"))],
-                        week: "2026-09-20", now: "2026-09-27")
+                        week: "2026-09-20")
         #expect(s.countsLabel == "1 done · 1 open")
     }
 
@@ -183,7 +183,7 @@ struct WeeklyReviewTests {
     func shareText() {
         let s = summary(reminders: [open("o", "Call dentist", due: dt("2026-09-24")),
                                     done("d", "Pay rent", on: dt("2026-09-21"))],
-                        week: "2026-09-20", now: "2026-09-27")
+                        week: "2026-09-20")
         #expect(s.shareText() == """
         Weekly Review: 2026-09-20 to 2026-09-26
         1 done · 1 open
@@ -198,7 +198,7 @@ struct WeeklyReviewTests {
 
     @Test("an empty list says so instead of leaving a bare heading")
     func shareTextEmpty() {
-        let s = summary(week: "2026-09-20", now: "2026-09-27")
+        let s = summary(week: "2026-09-20")
         #expect(s.shareText().contains("Completed\n- (none)"))
         #expect(s.shareText().contains("Still open\n- (none)"))
     }

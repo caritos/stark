@@ -142,7 +142,7 @@ struct AgendaDaysTests {
 
     private func overdueItems() -> [AgendaItem] {
         let reminder = AppleFixtures.reminder("r1", title: "Pay rent", due: d("2026-09-10"))
-        return mergeAppleItems([], snapshot: AppleFixtures.snapshot(reminders: [reminder]),
+        return mergeAppleItems(snapshot: AppleFixtures.snapshot(reminders: [reminder]),
                                in: AgendaWindow.range(around: now), today: now)
     }
 

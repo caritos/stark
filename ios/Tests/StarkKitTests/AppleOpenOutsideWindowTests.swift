@@ -28,9 +28,9 @@ struct AppleOpenOutsideWindowTests {
 
     @Test func openReminderOutsideTheWindowDoesNotChangeTheAgenda() {
         let range = AgendaWindow.range(around: today, calendar: cal)
-        let without = mergeAppleItems([], snapshot: AppleSnapshot(events: [], reminders: [copy]),
+        let without = mergeAppleItems(snapshot: AppleSnapshot(events: [], reminders: [copy]),
                                       in: range, today: today, calendar: cal)
-        let with = mergeAppleItems([], snapshot: AppleSnapshot(events: [], reminders: [copy, series]),
+        let with = mergeAppleItems(snapshot: AppleSnapshot(events: [], reminders: [copy, series]),
                                    in: range, today: today, calendar: cal)
         #expect(with == without)
         #expect(with.map(\.title) == ["Renew insurance"])

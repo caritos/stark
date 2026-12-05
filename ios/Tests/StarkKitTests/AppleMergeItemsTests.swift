@@ -26,8 +26,8 @@ extension AppleMergeTests {
                       completedAt: done ? due : nil, priority: 1, calendar: info)
     }
 
-    private func merge(_ items: [AgendaItem] = [], events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = []) -> [AgendaItem] {
-        mergeAppleItems(items, snapshot: AppleSnapshot(events: events, reminders: reminders), in: range, today: today, calendar: Self.cal)
+    private func merge(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = []) -> [AgendaItem] {
+        mergeAppleItems(snapshot: AppleSnapshot(events: events, reminders: reminders), in: range, today: today, calendar: Self.cal)
     }
 
     @Test func timedEventKeepsStartAndEnd() {
@@ -42,7 +42,7 @@ extension AppleMergeTests {
         #expect(out[0].appleSource == AppleSource(calendarID: "cal1", calendarTitle: "Work", colorHex: "#FF0000", isReminder: false))
     }
 
-    @Test func idNeverCollidesWithStarkUUID() {
+    @Test func rowIDsCarryTheApplePrefix() {
         let out = merge(events: [event(start: date(10, 9), end: nil)], reminders: [reminder(due: date(12, 9))])
         #expect(out.count == 2)
         #expect(out.allSatisfy { $0.id.hasPrefix("apple-") })
@@ -130,13 +130,11 @@ extension AppleMergeTests {
         #expect(merge(reminders: [reminder(due: nil)]).isEmpty)
     }
 
-    @Test func starkItemsUnchangedAndOrdered() {
-        let stark = Event(id: "AAAA", title: "Mine", start: date(10, 8), end: date(10, 8, 30))
-        let base = [AgendaItem(kind: .event(stark), occurrence: stark.start, displayDate: stark.start, isOverdue: false)]
-        let out = merge(base, events: [event(start: date(10, 7), end: date(10, 7, 30))])
+    @Test func rowsAreSortedByTimeWhateverTheSnapshotOrder() {
+        let out = merge(events: [event("later", start: date(10, 8), end: date(10, 8, 30)),
+                                 event("earlier", start: date(10, 7), end: date(10, 7, 30))])
         #expect(out.count == 2)
-        #expect(out[0].id.hasPrefix("apple-"))
-        #expect(out[1] == base[0])
+        #expect(out.map(\.occurrence) == [date(10, 7), date(10, 8)])
     }
 
     // MARK: DST, timezone and boundary cases
@@ -153,7 +151,7 @@ extension AppleMergeTests {
 
     private func nyMerge(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = [], today: Date) -> [AgendaItem] {
         let range = nyDate(3, 1)...nyDate(3, 31, 23, 59)
-        return mergeAppleItems([], snapshot: AppleSnapshot(events: events, reminders: reminders), in: range, today: today, calendar: Self.ny)
+        return mergeAppleItems(snapshot: AppleSnapshot(events: events, reminders: reminders), in: range, today: today, calendar: Self.ny)
     }
 
     @Test func dstSpringForwardTimedEventAndDateOnlyReminderLandOnTheRightDay() {
@@ -180,14 +178,14 @@ extension AppleMergeTests {
         let instant = date(10, 2)
         let wide = date(1, month: 5)...date(30, 23, 59, month: 7)
         let snap = AppleSnapshot(events: [event(start: instant, end: nil)], reminders: [])
-        let utc = mergeAppleItems([], snapshot: snap, in: wide, today: date(15, 10), calendar: Self.cal)
-        let ny = mergeAppleItems([], snapshot: snap, in: wide, today: date(15, 10), calendar: Self.ny)
+        let utc = mergeAppleItems(snapshot: snap, in: wide, today: date(15, 10), calendar: Self.cal)
+        let ny = mergeAppleItems(snapshot: snap, in: wide, today: date(15, 10), calendar: Self.ny)
         #expect(Self.cal.component(.day, from: utc[0].displayDate) == 10)
         #expect(Self.ny.component(.day, from: ny[0].displayDate) == 9)
         // Date-only reminder stored at that instant: start-of-day differs per calendar.
         let remSnap = AppleSnapshot(events: [], reminders: [reminder(due: instant, hasTime: false)])
-        let ru = mergeAppleItems([], snapshot: remSnap, in: wide, today: date(15, 10), calendar: Self.cal)
-        let rn = mergeAppleItems([], snapshot: remSnap, in: wide, today: date(15, 10), calendar: Self.ny)
+        let ru = mergeAppleItems(snapshot: remSnap, in: wide, today: date(15, 10), calendar: Self.cal)
+        let rn = mergeAppleItems(snapshot: remSnap, in: wide, today: date(15, 10), calendar: Self.ny)
         #expect(ru[0].occurrence == date(10))
         #expect(rn[0].occurrence == Self.ny.date(from: DateComponents(year: 2026, month: 6, day: 9))!)
     }

@@ -37,7 +37,7 @@ struct AgendaWithAppleTests {
 
     @Test func isApplyPlansOnTheMergedRows() {
         let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 4, 9), minutes: 30)
-        let merged = mergeAppleItems([], snapshot: snapshot, in: range, today: today, calendar: cal)
+        let merged = mergeAppleItems(snapshot: snapshot, in: range, today: today, calendar: cal)
         #expect(agendaWithApple(snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
                 == applyPlans(merged, plans: [plan], today: today, apple: snapshot, calendar: cal))
     }

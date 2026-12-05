@@ -102,7 +102,7 @@ public struct DayPlanModel {
         let plans = uniqueByID(plans)
         let dayStart = calendar.startOfDay(for: day)
         let range = AgendaWindow.loadRange(around: day, calendar: calendar)
-        let built = mergeAppleItems([], snapshot: apple, in: range, today: today, calendar: calendar)
+        let built = mergeAppleItems(snapshot: apple, in: range, today: today, calendar: calendar)
 
         func isOnDay(_ date: Date) -> Bool { calendar.isDate(date, inSameDayAs: dayStart) }
 

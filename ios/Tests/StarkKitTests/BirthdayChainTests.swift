@@ -33,7 +33,7 @@ import Testing
 
     @Test func chainFromSnapshotThroughSelectionToAgendaNote() {
         let filtered = AppleSelection(excludedIDs: ["other"]).filtered(annSnapshot(years: ["c1": 1990]))
-        let rows = mergeAppleItems([], snapshot: filtered, in: date(1)...date(30), today: date(15), calendar: Self.cal)
+        let rows = mergeAppleItems(snapshot: filtered, in: date(1)...date(30), today: date(15), calendar: Self.cal)
         #expect(rows.count == 1)
         #expect(rows[0].milestone?.kind == .birthday)
         #expect(rows[0].milestone?.note == "Turns 36")

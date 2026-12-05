@@ -10,16 +10,15 @@ struct WeeklyReviewAppleTests {
     func at(_ m: Int, _ d: Int, _ h: Int = 0) -> Date {
         cal.date(from: DateComponents(year: 2026, month: m, day: d, hour: h))!
     }
-    /// Week of Sunday Nov 1 2026; "now" is Wednesday Nov 4, 10:00.
+    /// Week of Sunday Nov 1 2026.
     var weekStart: Date { at(11, 1) }
-    var today: Date { at(11, 4, 10) }
 
     func apple(_ id: String, _ title: String, due: Date?, completedAt: Date? = nil) -> AppleReminder {
         AppleFixtures.reminder(id, title: title, due: due, dueHasTime: false, completedAt: completedAt)
     }
 
     func review(_ reminders: [AppleReminder]) -> WeeklyReview {
-        WeeklyReview.summary(weekStarting: weekStart, today: today,
+        WeeklyReview.summary(weekStarting: weekStart,
                              apple: AppleFixtures.snapshot(reminders: reminders))
     }
 
@@ -57,7 +56,7 @@ struct WeeklyReviewAppleTests {
         #expect(r.open.allSatisfy { !$0.isCompleted && $0.appleSource != nil })
     }
 
-    @Test func countsBothListsTogether() {
+    @Test func countsLabelTotalsCompletedAndOpenReminders() {
         let r = review([apple("l", "Done earlier", due: at(11, 4), completedAt: at(11, 4)),
                         apple("one", "Post letter", due: at(11, 3), completedAt: at(11, 3, 18)),
                         apple("rent", "Pay rent", due: at(11, 6))])

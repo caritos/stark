@@ -19,7 +19,7 @@ struct PlanAgendaAppleTests {
 
     @Test func appleRowPlannedOnAnotherDayKeepsItsRowAndItsSource() {
         let snapshot = AppleSnapshot(events: [], reminders: [apple("r1", due: at(11, 2))])
-        let items = mergeAppleItems([], snapshot: snapshot, in: at(11, 1)...at(11, 30, 23), today: today, calendar: cal)
+        let items = mergeAppleItems(snapshot: snapshot, in: at(11, 1)...at(11, 30, 23), today: today, calendar: cal)
         let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 3, 14), minutes: 30)
         let out = applyPlans(items, plans: [plan], today: today, calendar: cal)
         #expect(out.map(\.displayDate) == [at(11, 2), at(11, 3, 14)])

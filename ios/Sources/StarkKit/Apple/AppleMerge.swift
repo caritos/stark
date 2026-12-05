@@ -22,14 +22,13 @@ import Foundation
 /// - A reminder with `dueHasTime == false` is stored at local midnight, which is Stark's marker
 ///   for a date-only due date (`FormFields.isAllDay`).
 public func mergeAppleItems(
-    _ items: [AgendaItem],
     snapshot: AppleSnapshot,
     in range: ClosedRange<Date>,
     today: Date,
     calendar: Calendar = Calendar(identifier: .gregorian)
 ) -> [AgendaItem] {
     let todayStart = calendar.startOfDay(for: today)
-    var merged = items
+    var merged: [AgendaItem] = []
 
     // Own-day rows first, spill-over rows (k > 0) after, keeping only the first row per id. A
     // spill-over row's occurrence is start + k days, which in a daily overnight series (22:00 to

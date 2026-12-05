@@ -19,7 +19,7 @@ struct PlanAgendaTests {
 
     /// The agenda's Apple rows over the display range, no plans applied.
     private func build(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = []) -> [AgendaItem] {
-        mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: events, reminders: reminders),
+        mergeAppleItems(snapshot: AppleFixtures.snapshot(events: events, reminders: reminders),
                         in: display, today: today, calendar: cal)
     }
     private func task(_ id: String, _ title: String, due: Date, done: Bool = false,

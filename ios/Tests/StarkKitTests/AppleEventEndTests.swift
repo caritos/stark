@@ -57,7 +57,7 @@ struct AppleEventEndTests {
                                        end: appleEventEnd(start: start, end: date(2026, 11, 17), isAllDay: true,
                                                           calendar: calendar),
                                        isAllDay: true, calendar: cal)
-        let items = mergeAppleItems([], snapshot: AppleSnapshot(events: [event], reminders: []),
+        let items = mergeAppleItems(snapshot: AppleSnapshot(events: [event], reminders: []),
                                     in: date(2026, 11, 1)...date(2026, 11, 30), today: start, calendar: calendar)
         let days: [Date] = items.map { $0.displayDate }
         #expect(days == [date(2026, 11, 15), date(2026, 11, 16)])

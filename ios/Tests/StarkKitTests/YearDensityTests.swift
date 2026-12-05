@@ -94,7 +94,7 @@ struct YearDensityTests {
         today: Date
     ) -> [String: DayDensity] {
         var result: [String: DayDensity] = [:]
-        for item in mergeAppleItems([], snapshot: snapshot, in: range, today: today) {
+        for item in mergeAppleItems(snapshot: snapshot, in: range, today: today) {
             guard range.contains(item.displayDate) else { continue }
             let c = cal.dateComponents([.year, .month, .day], from: item.displayDate)
             let iso = DateMath.isoDate(year: c.year!, month0: c.month! - 1, day: c.day!)

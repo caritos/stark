@@ -39,7 +39,7 @@ struct AppleUndatedTests {
 
     @Test func undatedRemindersNeverReachTheAgenda() {
         let snapshot = AppleSnapshot(events: [], reminders: [reminder("u1", "Call bank")])
-        let merged = mergeAppleItems([], snapshot: snapshot, in: at(11, 1)...at(11, 30), today: at(11, 15, 10),
+        let merged = mergeAppleItems(snapshot: snapshot, in: at(11, 1)...at(11, 30), today: at(11, 15, 10),
                                      calendar: cal)
         #expect(merged.isEmpty)
     }

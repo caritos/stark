@@ -122,6 +122,6 @@ public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
 public func agendaWithApple(snapshot: AppleSnapshot, plans: [PlanBlock],
                             range: ClosedRange<Date>, today: Date,
                             calendar: Calendar = Calendar(identifier: .gregorian)) -> [AgendaItem] {
-    let merged = mergeAppleItems([], snapshot: snapshot, in: range, today: today, calendar: calendar)
+    let merged = mergeAppleItems(snapshot: snapshot, in: range, today: today, calendar: calendar)
     return applyPlans(merged, plans: plans, today: today, apple: snapshot, calendar: calendar)
 }

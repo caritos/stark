@@ -22,7 +22,7 @@ struct WeeklyReviewView: View {
     }
 
     private var review: WeeklyReview {
-        WeeklyReview.summary(weekStarting: weekStart, today: today, apple: overlay.snapshot)
+        WeeklyReview.summary(weekStarting: weekStart, apple: overlay.snapshot)
     }
 
     var body: some View {

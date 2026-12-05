@@ -83,7 +83,7 @@ struct AgendaWindowTests {
         let first = AppleFixtures.event("first", title: "First day 08:00", start: dt("2026-09-06", hour: 8))
         let last = AppleFixtures.event("last", title: "Last day 20:00", start: dt("2026-11-19", hour: 20))
 
-        let items = mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: [first, last]), in: display, today: today)
+        let items = mergeAppleItems(snapshot: AppleFixtures.snapshot(events: [first, last]), in: display, today: today)
 
         #expect(Set(items.map(\.title)) == ["First day 08:00", "Last day 20:00"])
     }
@@ -95,7 +95,7 @@ struct AgendaWindowTests {
         let before = AppleFixtures.event("before", title: "Day before", start: dt("2026-09-05", hour: 23, minute: 59))
         let after = AppleFixtures.event("after", title: "Day after", start: dt("2026-11-20", hour: 0, minute: 0))
 
-        let items = mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: [before, after]), in: display, today: today)
+        let items = mergeAppleItems(snapshot: AppleFixtures.snapshot(events: [before, after]), in: display, today: today)
 
         #expect(items.isEmpty)
     }
@@ -107,7 +107,7 @@ struct AgendaWindowTests {
         let first = AppleFixtures.event("first", title: "First day 08:00", start: dt("2026-09-06", hour: 8))
         let last = AppleFixtures.event("last", title: "Last day 20:00", start: dt("2026-11-19", hour: 20))
 
-        let items = mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: [first, last]), in: display, today: today)
+        let items = mergeAppleItems(snapshot: AppleFixtures.snapshot(events: [first, last]), in: display, today: today)
         let days = groupAgendaByDay(items, in: display)
 
         #expect(days.first?.items.map(\.title) == ["First day 08:00"])

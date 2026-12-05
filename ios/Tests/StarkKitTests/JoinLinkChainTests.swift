@@ -27,7 +27,7 @@ import Testing
 
     private func merged(_ snap: AppleSnapshot) -> [AgendaItem] {
         let filtered = AppleSelection(excludedIDs: ["other"]).filtered(snap)
-        return mergeAppleItems([], snapshot: filtered, in: at(1, 0)...at(30, 0), today: at(5, 0), calendar: Self.cal)
+        return mergeAppleItems(snapshot: filtered, in: at(1, 0)...at(30, 0), today: at(5, 0), calendar: Self.cal)
     }
 
     @Test func filteredKeepsTheNewFields() {
@@ -87,7 +87,7 @@ import Testing
         let reminder = AppleReminder(id: "r1", title: "Call https://zoom.us/j/1", notes: nil, due: at(10, 9), dueHasTime: true,
                                      isCompleted: false, completedAt: nil, priority: nil, calendar: list,
                                      url: "https://zoom.us/j/1")
-        let rows = mergeAppleItems([], snapshot: AppleSnapshot(events: [], reminders: [reminder]),
+        let rows = mergeAppleItems(snapshot: AppleSnapshot(events: [], reminders: [reminder]),
                                    in: at(1, 0)...at(30, 0), today: at(5, 0), calendar: Self.cal)
         #expect(rows.count == 1)
         #expect(!rows[0].showsJoinGlyph)

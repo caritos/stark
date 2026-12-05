@@ -24,7 +24,7 @@ import Testing
                                        start: date(10), end: nil, isAllDay: true, calendar: info,
                                        birthdayContactID: contactID)
         let snap = AppleSnapshot(events: [event], reminders: [], birthYears: years)
-        return mergeAppleItems([], snapshot: snap, in: range, today: date(15), calendar: Self.cal)
+        return mergeAppleItems(snapshot: snap, in: range, today: date(15), calendar: Self.cal)
     }
 
     @Test func yearFromComponents() {

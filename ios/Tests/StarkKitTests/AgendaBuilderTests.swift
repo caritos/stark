@@ -23,7 +23,7 @@ struct AgendaBuilderTests {
     }
 
     private func build(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = []) -> [AgendaItem] {
-        mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: events, reminders: reminders), in: display, today: today)
+        mergeAppleItems(snapshot: AppleFixtures.snapshot(events: events, reminders: reminders), in: display, today: today)
     }
 
     private func event(_ id: String, _ title: String, start: Date, end: Date? = nil, isAllDay: Bool = false) -> AppleCalendarEvent {
