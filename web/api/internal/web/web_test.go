@@ -1,10 +1,11 @@
 package web
 
 import (
+	"html"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"net/http/httptest"
 	"regexp"
 	"strconv"
 	"strings"
@@ -28,6 +29,20 @@ var (
 	h1Re  = regexp.MustCompile(`(?s)<h1[^>]*>\s*([^<\s][^<]*)</h1>`)
 	tagRe = regexp.MustCompile(`(?s)<[^>]*>`)
 )
+
+// collapsed lower-cases s and turns every run of whitespace into one space, so page copy that
+// wraps across source lines still matches a phrase.
+func collapsed(s string) string {
+	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
+}
+
+// pageText is what a reader sees: tags replaced by spaces, entities decoded (&nbsp; becomes a
+// space, &rsquo; an apostrophe), whitespace collapsed, lower-cased.
+func pageText(body string) string {
+	text := html.UnescapeString(tagRe.ReplaceAllString(body, " "))
+	text = strings.NewReplacer("\u00a0", " ", "\u2019", "'", "\u2018", "'").Replace(text)
+	return collapsed(text)
+}
 
 func TestPublicPagesHaveBodyText(t *testing.T) {
 	h := Handler()
@@ -69,7 +84,8 @@ func TestPrivacyDatedAndMentionsData(t *testing.T) {
 	// removed on 2026-11-17 (TestPagesDoNotMentionClaudeCodeBridge). Since phase 3 (2026-11-17)
 	// Stark no longer reads its own older .ics files: they stay on the device, untouched, until the
 	// app is deleted, and there is no import any more (TestPagesDoNotOfferTheImport).
-	lower := strings.ToLower(body)
+	// Whitespace collapsed: page copy wraps across source lines.
+	lower := collapsed(body)
 	for _, want := range []string{
 		"LAST UPDATED: NOVEMBER 2026", "APPLE CALENDAR AND REMINDERS",
 		"saves what you add, edit, complete or delete in Stark to Apple Calendar and Reminders",
@@ -263,8 +279,9 @@ func TestFAQExplainsWidget(t *testing.T) {
 // import, say Stark still shows its older items, or mention the "Not imported" mark.
 func TestPagesDoNotOfferTheImport(t *testing.T) {
 	for _, p := range []string{"/", "/faq", "/privacy", "/terms", "/support"} {
-		// Whitespace collapsed: page copy wraps across source lines.
-		lower := strings.Join(strings.Fields(strings.ToLower(get(Handler(), http.MethodGet, p).Body.String())), " ")
+		// The text a reader sees: tags and entities would otherwise hide "<strong>Not</strong>
+		// imported" or "until you&nbsp;import".
+		lower := pageText(get(Handler(), http.MethodGet, p).Body.String())
 		for _, gone := range []string{"Import Stark's own items", "still shows", "Not imported", "until you import", "hides its own copies", "Stark's older items, completing", "Stark's older events stay", "everything Stark saved in its own files"} {
 			if strings.Contains(lower, strings.ToLower(gone)) {
 				t.Errorf("%s still says %q", p, gone)
@@ -273,16 +290,55 @@ func TestPagesDoNotOfferTheImport(t *testing.T) {
 	}
 }
 
-// The edit sheet's Attended/Didn't attend buttons were removed on 2026-11-15 (7d16605): marks can no
-// longer be set anywhere, so no page may say they can.
+// The edit sheet's Attended/Didn't attend buttons were removed on 2026-11-15 (7d16605) and the marks
+// retired on 2026-12-05 (#124): marks can no longer be set anywhere, so no page may say they can,
+// in any phrasing. A sentence offers marking when an offering verb (mark, record, tap, set, log)
+// comes shortly before an attendance word, or an attendance word names a button, and the sentence
+// does not say it is gone (no, not, no longer, never, removed, earlier versions).
+var (
+	sentenceRe   = regexp.MustCompile(`[^.?!]+[.?!]?`)
+	offerMarkRe  = regexp.MustCompile(`\b(mark|marking|marks an?|record|recording|tap|set|log)\b[^.;:?!]{0,60}\b(attended|skipped|didn't attend|did not attend|attendance)\b`)
+	markButtonRe = regexp.MustCompile(`\b(attended|skipped|didn't attend|did not attend)\b[^.;:?!]{0,20}\bbuttons?\b`)
+	markGoneRe   = regexp.MustCompile(`\b(no|not|no longer|never|removed|earlier versions)\b`)
+)
+
+func offersAttendanceMarks(text string) []string {
+	var offers []string
+	for _, sentence := range sentenceRe.FindAllString(text, -1) {
+		if (offerMarkRe.MatchString(sentence) || markButtonRe.MatchString(sentence)) && !markGoneRe.MatchString(sentence) {
+			offers = append(offers, strings.TrimSpace(sentence))
+		}
+	}
+	return offers
+}
+
+func TestOffersAttendanceMarksPhrasings(t *testing.T) {
+	for _, offer := range []string{
+		"You can mark an event as attended or skipped from its screen.",
+		"Mark whether you attended.", "Tap Done if you attended.", "Can I record whether I attended?",
+		"Tap Skipped on the event.", "Use the Attended button.", "Set an event to didn't attend.",
+	} {
+		if len(offersAttendanceMarks(pageText(offer))) == 0 {
+			t.Errorf("not caught: %q", offer)
+		}
+	}
+	for _, fine := range []string{
+		"Stark no longer records them: the event screen has no attended or skipped buttons.",
+		"What happened to attended and skipped marks on events?",
+		"Any attended or skipped marks saved on Apple events by earlier versions.",
+		"A monthly item on day 31 is skipped in months without that day; choose \"Last day of the month\" instead.",
+	} {
+		if got := offersAttendanceMarks(pageText(fine)); len(got) != 0 {
+			t.Errorf("false alarm on %q: %q", fine, got)
+		}
+	}
+}
+
 func TestPagesDoNotSayAttendedMarksCanBeSet(t *testing.T) {
 	for _, p := range []string{"/", "/faq", "/privacy", "/terms", "/support"} {
-		// Whitespace collapsed: page copy wraps across source lines.
-		lower := strings.Join(strings.Fields(strings.ToLower(get(Handler(), http.MethodGet, p).Body.String())), " ")
-		for _, gone := range []string{"mark whether you attended", "tap Done if you attended", "Can I record whether I attended"} {
-			if strings.Contains(lower, strings.ToLower(gone)) {
-				t.Errorf("%s still says %q", p, gone)
-			}
+		text := pageText(get(Handler(), http.MethodGet, p).Body.String())
+		for _, offer := range offersAttendanceMarks(text) {
+			t.Errorf("%s offers to mark attendance: %q", p, offer)
 		}
 	}
 }
