@@ -27,7 +27,10 @@ struct FAQView: View {
             tomorrow's items on your own watch). iOS asks for access the first \
             time you tap Allow Access on Stark's main screen, after Stark says what it is for. \
             Planner blocks for Apple reminders are kept in a small file of Stark's own on this \
-            device. The day export (today and \
+            device, with any attended or skipped marks saved on Apple events by earlier versions \
+            and a record of which of Stark's older items the one-time import copied into Apple. \
+            It holds Apple's item identifiers, plans and marks, not copies of your events or \
+            reminders, and Stark never sends it anywhere. The day export (today and \
             yesterday) and the Weekly Review share include the Apple items they show.
             """
         ),
@@ -39,6 +42,14 @@ struct FAQView: View {
             and no longer reads those files. They remain on this device, untouched, as a backup, \
             and are deleted only when you delete the app. Completed copies of repeating reminders \
             made in Stark were not copied into Apple, so that history is only in the old files.
+            """
+        ),
+        Entry(
+            question: "What happened to attended and skipped marks on events?",
+            answer: """
+            Stark no longer records them: the event screen has no attended or skipped buttons. \
+            Marks saved by earlier versions stay in Stark's small file on this device but are not \
+            shown.
             """
         ),
         Entry(
