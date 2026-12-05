@@ -4,7 +4,7 @@ import Foundation
 /// Sequences overlapping reloads of one snapshot (the Apple overlay).
 ///
 /// - Only the newest reload's result is applied: an older fetch that finishes late is dropped, so
-///   it can never overwrite a newer snapshot.
+///   it can never overwrite a newer snapshot. Likewise only the newest reload's failure is reported.
 /// - A caller of `run` returns only once the newest reload in flight has finished (applied,
 ///   failed, or dropped by going inactive), not merely its own fetch. A caller that moves the
 ///   window after `await run(...)` therefore never shows the new range before the data that
@@ -43,6 +43,9 @@ public final class LatestReloadGate {
                 guard let self, mine == self.generation else { return }
                 apply(result)
             } catch {
+                // Only the newest reload reports a failure: an older one failing while a newer
+                // one is in flight must not end the app's first-load wait.
+                guard let self, mine == self.generation else { return }
                 failed(error)
             }
         }

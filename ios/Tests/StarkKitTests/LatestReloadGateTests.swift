@@ -95,6 +95,28 @@ struct LatestReloadGateTests {
         #expect(log.events.contains("B returned"))
     }
 
+    /// An older fetch failing while a newer one is still in flight must not report `failed`: the
+    /// app ends its first-load wait on `failed`, which would show empty days before B lands.
+    @Test func supersededFailureIsNotReported() async {
+        let gate = LatestReloadGate()
+        let holds = Holds()
+        let log = Log()
+        let a = start("A", gate: gate, holds: holds, log: log)
+        await until { await holds.isWaiting("A") }
+        let b = start("B", gate: gate, holds: holds, log: log)
+        await until { await holds.isWaiting("B") }
+
+        await holds.release("A", failing: true)
+        await settle()
+        #expect(log.events.isEmpty)
+
+        await holds.release("B")
+        await a.value
+        await b.value
+        #expect(log.events.first == "applied B")
+        #expect(!log.events.contains("failed"))
+    }
+
     /// The app keeps the previous snapshot when a fetch fails (e.g. EventKit returning no reminder
     /// list): a throwing fetch must report `failed` and neither apply nor clear.
     @Test func failingFetchNeitherAppliesNorClears() async {
