@@ -54,7 +54,7 @@ import Testing
     @Test func mergeAndSearchCarryTheStoredLinkInsteadOfDetectingAgain() {
         let snap = snapshot(detect: false)
         #expect(merged(snap)[0].conferenceLink == nil)
-        let results = SearchResults.find(events: [], reminders: [], apple: snap, query: "standup", today: at(5, 0))
+        let results = SearchResults.find(apple: snap, query: "standup", today: at(5, 0))
         #expect(results[0].conferenceLink == nil)
         #expect(!results[0].showsJoinGlyph)
     }
@@ -95,7 +95,7 @@ import Testing
     }
 
     @Test func searchResultCarriesLinkAndZone() {
-        let results = SearchResults.find(events: [], reminders: [], apple: snapshot(), query: "standup", today: at(5, 0))
+        let results = SearchResults.find(apple: snapshot(), query: "standup", today: at(5, 0))
         #expect(results.count == 1)
         #expect(results[0].conferenceLink?.provider == .zoom)
         #expect(results[0].appleSource?.timeZoneID == "Asia/Tokyo")

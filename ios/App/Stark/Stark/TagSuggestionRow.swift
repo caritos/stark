@@ -17,8 +17,7 @@ struct TagSuggestionRow: View {
 
     private var suggestions: [String] {
         guard let prefix = TagAutocomplete.currentPrefix(in: text) else { return [] }
-        return TagAutocomplete.suggestions(for: prefix, events: [], reminders: [],
-                                           apple: overlay.snapshot)
+        return TagAutocomplete.suggestions(for: prefix, apple: overlay.snapshot)
     }
 
     var body: some View {

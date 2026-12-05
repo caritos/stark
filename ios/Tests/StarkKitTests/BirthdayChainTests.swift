@@ -46,7 +46,7 @@ import Testing
     }
 
     @Test func searchResultForBirthdayEventHasAge() {
-        let results = SearchResults.find(events: [], reminders: [], apple: annSnapshot(years: ["c1": 1990]),
+        let results = SearchResults.find(apple: annSnapshot(years: ["c1": 1990]),
                                          query: "ann", today: date(15))
         #expect(results.count == 1)
         #expect(results[0].milestone?.kind == .birthday)
@@ -55,7 +55,7 @@ import Testing
     }
 
     @Test func searchResultWithoutYearIsCakeOnly() {
-        let results = SearchResults.find(events: [], reminders: [], apple: annSnapshot(years: [:]),
+        let results = SearchResults.find(apple: annSnapshot(years: [:]),
                                          query: "ann", today: date(15))
         #expect(results[0].milestone?.kind == .birthday)
         #expect(results[0].milestone?.years == nil)

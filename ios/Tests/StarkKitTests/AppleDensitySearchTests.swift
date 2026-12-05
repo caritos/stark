@@ -10,17 +10,15 @@ struct AppleDensitySearchTests {
         cal.date(from: DateComponents(year: 2026, month: month, day: d, hour: h))!
     }
 
-    private var info: AppleCalendarInfo { AppleCalendarInfo(id: "c", title: "Work", accountName: "iCloud", colorHex: nil, isReminderList: false) }
     private var today: Date { date(6, 15, 10) }
 
     private func appleEvent(_ title: String = "Dentist", location: String? = nil, start: Date) -> AppleCalendarEvent {
-        AppleCalendarEvent(id: "e-\(title)", title: title, notes: nil, location: location, url: nil,
-                           start: start, end: start.addingTimeInterval(3600), isAllDay: false, calendar: info)
+        AppleFixtures.event("e-\(title)", title: title, location: location, start: start,
+                            end: start.addingTimeInterval(3600))
     }
 
     private func appleReminder(_ title: String = "Call", notes: String? = nil, due: Date?) -> AppleReminder {
-        AppleReminder(id: "r-\(title)", title: title, notes: notes, due: due, dueHasTime: true, isCompleted: false,
-                      completedAt: nil, priority: nil, calendar: info)
+        AppleFixtures.reminder("r-\(title)", title: title, notes: notes, due: due)
     }
 
     @Test func gridDensityCountsAppleEventsAndReminders() {
@@ -55,7 +53,7 @@ struct AppleDensitySearchTests {
 
     @Test func searchFindsAppleEventByTitle() {
         let snap = AppleSnapshot(events: [appleEvent("Dentist", start: date(6, 20, 9)), appleEvent("Gym", start: date(6, 21, 9))], reminders: [])
-        let out = SearchResults.find(events: [], reminders: [], apple: snap, query: "dENt", today: today)
+        let out = SearchResults.find(apple: snap, query: "dENt", today: today)
         #expect(out.count == 1)
         #expect(out[0].appleSource?.isReminder == false)
         #expect(out[0].displayDate == date(6, 20, 9))
@@ -63,22 +61,23 @@ struct AppleDensitySearchTests {
 
     @Test func searchFindsAppleEventByLocation() {
         let snap = AppleSnapshot(events: [appleEvent("Lunch", location: "Cafe Roma", start: date(6, 20, 12))], reminders: [])
-        #expect(SearchResults.find(events: [], reminders: [], apple: snap, query: "roma", today: today).count == 1)
+        #expect(SearchResults.find(apple: snap, query: "roma", today: today).count == 1)
     }
 
     @Test func searchFindsAppleReminderByNotes() {
         let snap = AppleSnapshot(events: [], reminders: [appleReminder("Call", notes: "about the Invoice", due: date(6, 18, 9))])
-        let out = SearchResults.find(events: [], reminders: [], apple: snap, query: "invoice", today: today)
+        let out = SearchResults.find(apple: snap, query: "invoice", today: today)
         #expect(out.count == 1)
         #expect(out[0].appleSource?.isReminder == true)
         #expect(out[0].displayDate == date(6, 18, 9))
     }
 
-    @Test func searchResultsSortedNewestFirstWithStarkItems() {
-        let stark = Event(id: "AAAA", title: "Dentist mine", start: date(6, 19, 9), end: nil)
-        let snap = AppleSnapshot(events: [appleEvent("Dentist A", start: date(6, 20, 9)), appleEvent("Dentist B", start: date(6, 10, 9))], reminders: [])
-        let out = SearchResults.find(events: [stark], reminders: [], apple: snap, query: "dentist", today: today)
+    @Test func searchResultsSortedNewestFirst() {
+        let snap = AppleSnapshot(events: [appleEvent("Dentist mine", start: date(6, 19, 9)),
+                                          appleEvent("Dentist A", start: date(6, 20, 9)),
+                                          appleEvent("Dentist B", start: date(6, 10, 9))], reminders: [])
+        let out = SearchResults.find(apple: snap, query: "dentist", today: today)
         #expect(out.map(\.displayDate) == [date(6, 20, 9), date(6, 19, 9), date(6, 10, 9)])
-        #expect(out.map { $0.appleSource != nil } == [true, false, true])
+        #expect(out.map(\.title) == ["Dentist A", "Dentist mine", "Dentist B"])
     }
 }

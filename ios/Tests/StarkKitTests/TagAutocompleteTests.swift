@@ -34,16 +34,15 @@ struct TagAutocompleteTests {
 
     @Test("suggests matching tokens from event and reminder titles and notes, case-insensitively")
     func suggestsFromTitlesAndNotes() {
-        let events = [
-            Event(title: "Dinner with ~Sophia", start: Date()),
-            Event(title: "Unrelated", notes: "follow up with ~sophie", start: Date()),
-        ]
-        let reminders = [
-            Reminder(title: "Call ~sam", dueDate: Date()),
-        ]
+        let apple = AppleFixtures.snapshot(
+            events: [
+                AppleFixtures.event(title: "Dinner with ~Sophia"),
+                AppleFixtures.event(title: "Unrelated", notes: "follow up with ~sophie"),
+            ],
+            reminders: [AppleFixtures.reminder(title: "Call ~sam", due: Date())])
         let prefix = TagAutocomplete.Prefix(sigil: "~", partial: "~s")
 
-        let suggestions = TagAutocomplete.suggestions(for: prefix, events: events, reminders: reminders)
+        let suggestions = TagAutocomplete.suggestions(for: prefix, apple: apple)
 
         // Plain lexicographic sort (capital letters before lowercase, matching the Expo
         // version's own plain `.sort()`) -- not case-folded.
@@ -52,35 +51,33 @@ struct TagAutocompleteTests {
 
     @Test("only returns tokens matching the typed prefix, not other sigils or non-matching partials")
     func filtersByPrefix() {
-        let events = [
-            Event(title: "~sophia +errands @home %fun", start: Date()),
-        ]
+        let apple = AppleFixtures.snapshot(events: [AppleFixtures.event(title: "~sophia +errands @home %fun")])
         let prefix = TagAutocomplete.Prefix(sigil: "~", partial: "~s")
 
-        let suggestions = TagAutocomplete.suggestions(for: prefix, events: [], reminders: []) // no corpus
+        let suggestions = TagAutocomplete.suggestions(for: prefix, apple: .empty) // no corpus
         #expect(suggestions.isEmpty)
 
-        let matched = TagAutocomplete.suggestions(for: prefix, events: events, reminders: [])
+        let matched = TagAutocomplete.suggestions(for: prefix, apple: apple)
         #expect(matched == ["~sophia"])
     }
 
     @Test("a bare sigil in the corpus (nothing after it) is never suggested")
     func bareSigilNeverSuggested() {
-        let events = [Event(title: "trailing ~ alone", start: Date())]
+        let apple = AppleFixtures.snapshot(events: [AppleFixtures.event(title: "trailing ~ alone")])
         let prefix = TagAutocomplete.Prefix(sigil: "~", partial: "~")
 
-        #expect(TagAutocomplete.suggestions(for: prefix, events: events, reminders: []).isEmpty)
+        #expect(TagAutocomplete.suggestions(for: prefix, apple: apple).isEmpty)
     }
 
     @Test("deduplicates identical tokens across multiple items")
     func deduplicates() {
-        let events = [
-            Event(title: "~sophia", start: Date()),
-            Event(title: "~sophia again", start: Date()),
-        ]
+        let apple = AppleFixtures.snapshot(events: [
+            AppleFixtures.event(title: "~sophia"),
+            AppleFixtures.event(title: "~sophia again"),
+        ])
         let prefix = TagAutocomplete.Prefix(sigil: "~", partial: "~s")
 
-        #expect(TagAutocomplete.suggestions(for: prefix, events: events, reminders: []) == ["~sophia"])
+        #expect(TagAutocomplete.suggestions(for: prefix, apple: apple) == ["~sophia"])
     }
 
     // MARK: applying

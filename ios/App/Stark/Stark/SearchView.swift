@@ -96,6 +96,6 @@ struct SearchView: View {
     }
 
     private func refreshResults() {
-        results = SearchResults.find(events: [], reminders: [], apple: overlay.snapshot, query: query)
+        results = SearchResults.find(apple: overlay.snapshot, query: query)
     }
 }

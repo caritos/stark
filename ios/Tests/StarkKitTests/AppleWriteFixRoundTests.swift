@@ -118,14 +118,14 @@ struct AppleWriteFixRoundTests {
 
     private func occurrence(_ id: String, title: String = "Standup", dayOffset: Int) -> AppleCalendarEvent {
         let start = when.addingTimeInterval(Double(dayOffset) * 86_400)
-        return AppleCalendarEvent(id: id, title: title, notes: nil, location: nil, url: nil, start: start,
-                                  end: start.addingTimeInterval(3600), isAllDay: false, calendar: cal)
+        return AppleFixtures.event(id, title: title, start: start, end: start.addingTimeInterval(3600),
+                                   calendar: cal)
     }
 
     @Test("a daily Apple series is one Search row: the nearest occurrence at or after today")
     func dailySeriesOneRow() {
         let events = (-5...5).map { occurrence("S:E1", dayOffset: $0) }
-        let results = SearchResults.find(events: [], reminders: [], apple: AppleSnapshot(events: events, reminders: []),
+        let results = SearchResults.find(apple: AppleSnapshot(events: events, reminders: []),
                                          query: "stand", today: when.addingTimeInterval(1800))
         #expect(results.count == 1)
         #expect(results.first?.occurrence == when.addingTimeInterval(86_400))
@@ -135,21 +135,22 @@ struct AppleWriteFixRoundTests {
     func pastSeriesLatest() {
         var events = (-10 ... -3).map { occurrence("S:E2", dayOffset: $0) }
         events.append(occurrence("S:E2/RID=816000000", dayOffset: -2))
-        let results = SearchResults.find(events: [], reminders: [], apple: AppleSnapshot(events: events, reminders: []),
+        let results = SearchResults.find(apple: AppleSnapshot(events: events, reminders: []),
                                          query: "stand", today: when)
         #expect(results.count == 1)
         #expect(results.first?.occurrence == when.addingTimeInterval(-2 * 86_400))
     }
 
-    @Test("two series with the same title stay two rows; local results are unchanged")
+    @Test("two series with the same title stay two rows; a single event keeps its own row")
     func twoSeriesTwoRows() {
+        let single = occurrence("e1", title: "Standup notes", dayOffset: 0)
         let events = [occurrence("S:A", dayOffset: 1), occurrence("S:A", dayOffset: 2),
-                      occurrence("S:B", dayOffset: 1), occurrence("S:B", dayOffset: 3)]
-        let local = Event(id: "e1", title: "Standup notes", start: when)
-        let results = SearchResults.find(events: [local], reminders: [], apple: AppleSnapshot(events: events, reminders: []),
+                      occurrence("S:B", dayOffset: 1), occurrence("S:B", dayOffset: 3), single]
+        let results = SearchResults.find(apple: AppleSnapshot(events: events, reminders: []),
                                          query: "stand", today: when)
         #expect(results.count == 3)
-        #expect(results.filter { $0.appleSource == nil }.map(\.id) == [AgendaItem(kind: .event(local), occurrence: when,
-                                                                                    displayDate: when, isOverdue: false).id])
+        let expected = AgendaItem(kind: .event(Event(id: "apple-e1", title: "Standup notes", start: when)),
+                                  occurrence: when, displayDate: when, isOverdue: false)
+        #expect(results.filter { $0.title == "Standup notes" }.map(\.id) == [expected.id])
     }
 }

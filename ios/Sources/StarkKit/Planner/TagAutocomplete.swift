@@ -34,30 +34,21 @@ public enum TagAutocomplete {
         return Prefix(sigil: first, partial: String(last))
     }
 
-    /// Every distinct token across `events`'/`reminders`' title and notes that starts with
-    /// `prefix.sigil` and whose text starts with `prefix.partial`, case-insensitively, sorted.
+    /// Every distinct token across the Apple events' and reminders' titles and notes that starts
+    /// with `prefix.sigil` and whose text starts with `prefix.partial`, case-insensitively, sorted.
     /// Scans fresh on every call rather than maintaining an index, the same choice the Expo
     /// app's version made -- fine at this app's dataset sizes (thousands of items), and much
     /// simpler than keeping a derived index in sync with every add/edit/delete.
     ///
-    /// `apple` (default empty) adds the Apple events' and reminders' titles and notes; the caller
-    /// passes events within two years either side of today and all reminders (spec Decision 10).
-    public static func suggestions(for prefix: Prefix, events: [Event], reminders: [Reminder],
-                                   apple: AppleSnapshot = .empty) -> [String] {
+    /// The caller passes events within two years either side of today and all reminders (spec
+    /// Decision 10).
+    public static func suggestions(for prefix: Prefix, apple: AppleSnapshot) -> [String] {
         var found: Set<String> = []
         for event in apple.events {
             collect(from: event.title, sigil: prefix.sigil, into: &found)
             collect(from: event.notes, sigil: prefix.sigil, into: &found)
         }
         for reminder in apple.reminders {
-            collect(from: reminder.title, sigil: prefix.sigil, into: &found)
-            collect(from: reminder.notes, sigil: prefix.sigil, into: &found)
-        }
-        for event in events {
-            collect(from: event.title, sigil: prefix.sigil, into: &found)
-            collect(from: event.notes, sigil: prefix.sigil, into: &found)
-        }
-        for reminder in reminders {
             collect(from: reminder.title, sigil: prefix.sigil, into: &found)
             collect(from: reminder.notes, sigil: prefix.sigil, into: &found)
         }
