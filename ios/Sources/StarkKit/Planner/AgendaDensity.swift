@@ -90,7 +90,7 @@ private func densityCounts(
     var result: [String: DayDensity] = [:]
     // The agenda's own order (`agendaWithApple`): Apple rows merged first, then plans, with the
     // snapshot, so a reminder planned onto a day counts there even when due outside `range`.
-    let items = agendaWithApple(local: [], snapshot: apple, plans: plans, range: range, today: today,
+    let items = agendaWithApple(snapshot: apple, plans: plans, range: range, today: today,
                                 calendar: calendar)
     for item in items {
         // Overdue rows are pinned to today even when today is outside the range; they belong to a

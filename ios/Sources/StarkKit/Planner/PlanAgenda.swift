@@ -1,7 +1,7 @@
 // ios/Sources/StarkKit/Planner/PlanAgenda.swift
 import Foundation
 
-/// Merges timeboxing plans into agenda rows built by `buildAgendaItems`.
+/// Merges timeboxing plans into agenda rows (`mergeAppleItems`).
 ///
 /// A plan matches an OPEN reminder row (not completed; events never match) whose reminder id is
 /// `plan.reminderID` and whose `occurrence` is on the same calendar day as `plan.occurrence`. Each
@@ -22,21 +22,18 @@ import Foundation
 /// time. When no plan matches (including an empty `plans`), `items` is returned unchanged.
 ///
 /// Tasks planned from outside the window: a live plan that matched no row in `items` is looked up
-/// in `reminders`. An open ONE-OFF reminder (no recurrence, not completed) with that id, not listed
-/// in `items` at all, whose due date is on the plan's occurrence day gets a synthesized planned row
-/// (`occurrence` = due date, `displayDate = plan.start`, overdue when due before today's day).
-/// This covers a one-off due beyond the agenda's window or the overdue lookback, which the tray
-/// offers but `buildAgendaItems` never lists. Recurring reminders are never synthesized.
+/// in `apple`'s open DATED reminders (each is Apple's single open occurrence, a one-off here). One
+/// with that id, not listed in `items` at all, whose due date is on the plan's occurrence day gets
+/// a synthesized planned row carrying its `AppleSource` (`occurrence` = due date,
+/// `displayDate = plan.start`, overdue when due before today's day). This covers a reminder due
+/// beyond the rows' range, which the tray offers but the rows do not list.
 ///
-/// Apple reminders: a planned copy of an Apple row (`appleSource` set, id `apple-<identifier>`)
-/// keeps its `appleSource`. `apple` (default empty) adds the snapshot's open DATED reminders to
-/// the synthesis lookup above, as one-offs (an Apple reminder carries no recurrence: it is
-/// Apple's single open occurrence); a synthesized row carries its `AppleSource`. An open undated
+/// A planned copy of a row (id `apple-<identifier>`) keeps its `appleSource`. An open undated
 /// Apple reminder appears only when PLANNED (a plan with the `.distantFuture` occurrence the
 /// planner's "No date" rows carry, matched by id): one planned row on `plan.start`, not overdue,
 /// occurrence `.distantFuture`. Unplanned ones stay out of the agenda (spec Decision 3).
 public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
-                       reminders: [Reminder] = [], apple: AppleSnapshot = .empty,
+                       apple: AppleSnapshot = .empty,
                        calendar: Calendar = Calendar(identifier: .gregorian)) -> [AgendaItem] {
     let todayStart = calendar.startOfDay(for: today)
     var live = plans.filter { calendar.startOfDay(for: $0.start) >= todayStart }
@@ -65,7 +62,7 @@ public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
     }
     // Open dated Apple reminders as synthetic one-offs, with their source.
     var appleSources: [String: AppleSource] = [:]
-    var lookup = reminders
+    var lookup: [Reminder] = []
     for a in apple.reminders where !a.isCompleted && a.due != nil {
         let (r, source) = appleReminderValue(a, calendar: calendar)
         lookup.append(r)
@@ -79,8 +76,7 @@ public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
         })
         let byID = Dictionary(lookup.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for plan in live {
-            guard let r = byID[plan.reminderID], !r.isCompleted, r.recurrence == nil,
-                  let due = r.dueDate, calendar.isDate(due, inSameDayAs: plan.occurrence),
+            guard let r = byID[plan.reminderID], let due = r.dueDate, calendar.isDate(due, inSameDayAs: plan.occurrence),
                   listed.insert(r.id).inserted
             else { continue }
             result.append(AgendaItem(kind: .reminder(r), occurrence: due, displayDate: plan.start,
@@ -115,23 +111,17 @@ public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
 }
 
 /// The agenda's rows with Apple items and plans, in the one correct order: Apple rows are merged
-/// into `local` FIRST (`mergeAppleItems` over `range`), THEN plans are applied (`applyPlans`, with
-/// `snapshot` for Apple reminders outside the window). Applying plans first would let an Apple
-/// reminder planned on its own day be listed twice (the planned copy plus the merged row).
+/// FIRST (`mergeAppleItems` over `range`), THEN plans are applied (`applyPlans`, with `snapshot`
+/// for Apple reminders outside the range). Applying plans first would let an Apple reminder
+/// planned on its own day be listed twice (the planned copy plus the merged row).
 ///
-/// - `local`: `buildAgendaItems` over `range`, no plans applied yet (the app passes `[]` since
-///   phase 3: Stark keeps no items of its own; engine tests still use it).
 /// - `plans`: every plan block (the app's are the sidecar's, reminderID = model id), each once.
-/// - `reminders`: local reminders, for synthesizing a planned one-off outside the window (none in
-///   the app since phase 3).
-/// - With an empty snapshot the result is exactly `applyPlans(local, ...)`.
 ///
-/// AgendaView and the density functions call this instead of composing the two themselves.
-public func agendaWithApple(local: [AgendaItem], snapshot: AppleSnapshot, plans: [PlanBlock],
-                            range: ClosedRange<Date>, today: Date, reminders: [Reminder] = [],
+/// AgendaView, the timelines and the density functions call this instead of composing the two
+/// themselves.
+public func agendaWithApple(snapshot: AppleSnapshot, plans: [PlanBlock],
+                            range: ClosedRange<Date>, today: Date,
                             calendar: Calendar = Calendar(identifier: .gregorian)) -> [AgendaItem] {
-    let merged = snapshot == .empty
-        ? local
-        : mergeAppleItems(local, snapshot: snapshot, in: range, today: today, calendar: calendar)
-    return applyPlans(merged, plans: plans, today: today, reminders: reminders, apple: snapshot, calendar: calendar)
+    let merged = mergeAppleItems([], snapshot: snapshot, in: range, today: today, calendar: calendar)
+    return applyPlans(merged, plans: plans, today: today, apple: snapshot, calendar: calendar)
 }

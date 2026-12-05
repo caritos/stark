@@ -119,10 +119,10 @@ struct FullWeekView: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             let inputs = layoutInputs
-            let events = inputs.events, reminders = inputs.reminders, plans = inputs.plans
+            let plans = inputs.plans
             let apple = inputs.apple, today = inputs.today, weekStart = inputs.weekStart
             let result = await Task.detached(priority: .userInitiated) {
-                Self.computeLayout(events: events, reminders: reminders, plans: plans, apple: apple,
+                Self.computeLayout(plans: plans, apple: apple,
                                    weekStart: weekStart, today: today)
             }.value
             guard !Task.isCancelled else { return }
@@ -135,8 +135,6 @@ struct FullWeekView: View {
     private struct LayoutInputs: Equatable {
         let weekStart: Date
         let today: Date
-        let events: [Event]
-        let reminders: [Reminder]
         let plans: [PlanBlock]
         let apple: AppleSnapshot
     }
@@ -150,7 +148,7 @@ struct FullWeekView: View {
     }
 
     private var layoutInputs: LayoutInputs {
-        LayoutInputs(weekStart: weekStart, today: today, events: [], reminders: [],
+        LayoutInputs(weekStart: weekStart, today: today,
                      plans: planCache.applePlans,
                      apple: overlay.snapshot)
     }
@@ -166,7 +164,7 @@ struct FullWeekView: View {
     /// The same pipeline as `FullDayView`, over the whole week, laid out per column, so a
     /// multi-day or midnight-crossing event reads the same in both views.
     nonisolated private static func computeLayout(
-        events: [Event], reminders: [Reminder], plans: [PlanBlock], apple: AppleSnapshot,
+        plans: [PlanBlock], apple: AppleSnapshot,
         weekStart: Date, today: Date
     ) -> (columns: [DayTimeline], items: [[String: AgendaItem]]) {
         let calendar = Calendar(identifier: .gregorian)
@@ -174,8 +172,8 @@ struct FullWeekView: View {
         var items: [[String: AgendaItem]] = []
         // Built once over the week, so the agenda's rules (a repeating reminder listed once) hold
         // across the columns; each column then keeps its own day's rows.
-        let rows = timelineAgendaItems(events: events, reminders: reminders, plans: plans, apple: apple,
-                                       days: range(for: weekStart), today: today, calendar: calendar)
+        let rows = timelineAgendaItems(plans: plans, apple: apple, days: range(for: weekStart), today: today,
+                                       calendar: calendar)
         for day in days(from: weekStart) {
             let column = timelineLayout(items: rows, day: day, calendar: calendar)
             columns.append(column)

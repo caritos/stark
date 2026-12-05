@@ -351,7 +351,7 @@ struct AgendaView: View {
         // Apple rows only (Stark keeps no items of its own), merged BEFORE the sidecar's plans
         // are applied (`agendaWithApple`). `now` is the real today, not the anchor: overdue logic
         // must not move with the window.
-        let merged = agendaWithApple(local: [], snapshot: overlay.snapshot,
+        let merged = agendaWithApple(snapshot: overlay.snapshot,
                                      plans: planCache.applePlans, range: range, today: now,
                                      calendar: Self.calendar)
         return groupAgendaByDay(merged, in: range, calendar: Self.calendar)

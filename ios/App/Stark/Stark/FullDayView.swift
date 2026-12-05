@@ -100,10 +100,10 @@ struct FullDayView: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             let inputs = layoutInputs
-            let events = inputs.events, reminders = inputs.reminders, plans = inputs.plans
+            let plans = inputs.plans
             let apple = inputs.apple, today = inputs.today, day = inputs.day
             let result = await Task.detached(priority: .userInitiated) {
-                Self.computeLayout(events: events, reminders: reminders, plans: plans, apple: apple,
+                Self.computeLayout(plans: plans, apple: apple,
                                    day: day, today: today)
             }.value
             guard !Task.isCancelled else { return }
@@ -116,8 +116,6 @@ struct FullDayView: View {
     private struct LayoutInputs: Equatable {
         let day: Date
         let today: Date
-        let events: [Event]
-        let reminders: [Reminder]
         let plans: [PlanBlock]
         let apple: AppleSnapshot
     }
@@ -130,7 +128,7 @@ struct FullDayView: View {
     }
 
     private var layoutInputs: LayoutInputs {
-        LayoutInputs(day: day, today: today, events: [], reminders: [],
+        LayoutInputs(day: day, today: today,
                      plans: planCache.applePlans,
                      apple: overlay.snapshot)
     }
@@ -144,12 +142,12 @@ struct FullDayView: View {
     }
 
     nonisolated private static func computeLayout(
-        events: [Event], reminders: [Reminder], plans: [PlanBlock], apple: AppleSnapshot,
+        plans: [PlanBlock], apple: AppleSnapshot,
         day: Date, today: Date
     ) -> (timeline: DayTimeline, items: [String: AgendaItem]) {
         let calendar = Calendar(identifier: .gregorian)
-        let items = timelineAgendaItems(events: events, reminders: reminders, plans: plans, apple: apple,
-                                        days: range(for: day), today: today, calendar: calendar)
+        let items = timelineAgendaItems(plans: plans, apple: apple, days: range(for: day), today: today,
+                                        calendar: calendar)
         let timeline = timelineLayout(items: items, day: day, calendar: calendar)
         return (timeline, timeline.items)
     }

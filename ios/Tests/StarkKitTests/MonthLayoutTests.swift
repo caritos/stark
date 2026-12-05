@@ -232,9 +232,6 @@ struct MonthLayoutTests {
         #expect(lanes["long"] == 0 && lanes["short"] == 1)
     }
 
-    // Known gap: a clipped RECURRING event (or an Apple series) has no known real start, so its
-    // first grid day is taken as the chunk start and it does not report continuesBefore.
-
     // MARK: Apple midnight ends, series, repeating gaps
 
     private let appleSrc = AppleSource(calendarID: "c", calendarTitle: "Work", colorHex: nil, isReminder: false)
@@ -295,6 +292,8 @@ struct MonthLayoutTests {
         }
         // Week 0: Nov 1-2 piece (cols 0-1) and Nov 5-7 piece (cols 4-6), nothing over cols 2-3.
         #expect(w[0].bars.map { [$0.startColumn, $0.endColumn] }.sorted { $0[0] < $1[0] } == [[0, 1], [4, 6]])
+        // Each occurrence carries its real start, so the clipped Oct 29 one continues before the grid.
+        #expect(w[0].bars.first { $0.startColumn == 0 }?.continuesBefore == true)
         // Week 1: the Nov 5 occurrence ends Mon (cols 0-1); Nov 12-14 starts Thu (cols 4-6).
         #expect(w[1].bars.map { [$0.startColumn, $0.endColumn] }.sorted { $0[0] < $1[0] } == [[0, 1], [4, 6]])
     }

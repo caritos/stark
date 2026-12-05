@@ -50,25 +50,16 @@ public struct DayTimeline: Equatable {
 }
 
 /// The agenda rows the Day and Week timelines lay out for the shown `days` (first day's start to
-/// the last day's last second): Stark's events over the days, Stark's reminders from
-/// min(today, first day) so the agenda's own rules apply (a repeating reminder is listed once: its
-/// open row on today, or only its next occurrence, issue #107), Apple items merged from the day
-/// before the first (so a daily overnight series' previous occurrence, whose spill row the merge
-/// drops by id, is still there), plans applied. Rows outside `days` are left in; `timelineLayout`
-/// picks each day's.
-public func timelineAgendaItems(events: [Event], reminders: [Reminder], plans: [PlanBlock],
-                                apple: AppleSnapshot, days: ClosedRange<Date>, today: Date,
+/// the last day's last second): Apple items merged from min(today, the day before the first) (so
+/// a daily overnight series' previous occurrence, whose spill row the merge drops by id, is still
+/// there), plans applied. Rows outside `days` are left in; `timelineLayout` picks each day's.
+public func timelineAgendaItems(plans: [PlanBlock], apple: AppleSnapshot, days: ClosedRange<Date>, today: Date,
                                 calendar: Calendar = Calendar(identifier: .gregorian)) -> [AgendaItem] {
     let first = calendar.startOfDay(for: days.lowerBound)
     let dayBefore = calendar.date(byAdding: .day, value: -1, to: first) ?? first
-    let todayStart = calendar.startOfDay(for: today)
-    let reminderRange = min(todayStart, first)...max(days.upperBound, min(todayStart, first))
-    let local = buildAgendaItems(events: events, reminders: [], in: days, today: today)
-        + buildAgendaItems(events: [], reminders: reminders, in: reminderRange, today: today)
-    let mergeFrom = min(todayStart, dayBefore)
+    let mergeFrom = min(calendar.startOfDay(for: today), dayBefore)
     let mergeRange = mergeFrom...max(days.upperBound, mergeFrom)
-    return agendaWithApple(local: sortAgendaItems(local, calendar: calendar), snapshot: apple, plans: plans,
-                           range: mergeRange, today: today, reminders: reminders, calendar: calendar)
+    return agendaWithApple(snapshot: apple, plans: plans, range: mergeRange, today: today, calendar: calendar)
 }
 
 /// Lays the merged agenda rows out for one `day` as all-day chips and column-packed timed blocks.
@@ -76,11 +67,10 @@ public func timelineAgendaItems(events: [Event], reminders: [Reminder], plans: [
 /// DST day still maps 9:00 to minute 540 on a 24-row grid.
 ///
 /// Reminders and all-day events use the rows whose `displayDate` is on `day`. Timed events use the
-/// real occurrence intervals behind every event row, whatever its day: a row's own start/end for
-/// Apple rows and one-offs, the series expanded over the days that can reach `day` for Stark's
-/// own repeating events (their continuation rows carry no offset). Each occurrence is clipped to
-/// the day (a block on its first and last day, a chip on a fully covered middle day) and appears
-/// once. A timed event that ends exactly at the next midnight does not appear on that day.
+/// real occurrence interval behind every event row, whatever its day: the row's own start/end
+/// (each Apple occurrence is its own event). Each occurrence is clipped to the day (a block on its
+/// first and last day, a chip on a fully covered middle day) and appears once. A timed event that
+/// ends exactly at the next midnight does not appear on that day.
 public func timelineLayout(items: [AgendaItem], day: Date,
                            calendar: Calendar = Calendar(identifier: .gregorian)) -> DayTimeline {
     let dayStart = calendar.startOfDay(for: day)
@@ -122,38 +112,27 @@ public func timelineLayout(items: [AgendaItem], day: Date,
                 continue
             }
             let duration = max(0, (event.end ?? event.start).timeIntervalSince(event.start))
-            let starts: [Date]
-            if event.recurrence != nil, item.appleSource == nil {
-                // A local series' rows are shifted per day: expand the real occurrences that can
-                // reach this day instead (a k-day span starts at most k days earlier).
-                let span = spanDays(of: event, calendar: calendar)
-                let from = calendar.date(byAdding: .day, value: -span, to: dayStart) ?? dayStart
-                starts = OccurrenceExpander.expand(event: event, in: from...nextStart.addingTimeInterval(-1))
-            } else {
-                starts = [event.start]
+            let start = event.start
+            let end = start.addingTimeInterval(duration)
+            // Ends at or before this day's start (incl. exactly midnight), or starts after it.
+            if start >= nextStart { continue }
+            if end > start ? end <= dayStart : start < dayStart { continue }
+            let occurrence = AgendaItem(kind: .event(event), occurrence: start, displayDate: start,
+                                        isOverdue: false, appleSource: item.appleSource)
+            let id = occurrence.id
+            if start < dayStart && end >= nextStart {
+                addChip(id, occurrence, event.title, isReminder: false, isCompleted: false)  // covers the day
+                continue
             }
-            for start in starts {
-                let end = start.addingTimeInterval(duration)
-                // Ends at or before this day's start (incl. exactly midnight), or starts after it.
-                if start >= nextStart { continue }
-                if end > start ? end <= dayStart : start < dayStart { continue }
-                let occurrence = AgendaItem(kind: .event(event), occurrence: start, displayDate: start,
-                                            isOverdue: false, appleSource: item.appleSource)
-                let id = occurrence.id
-                if start < dayStart && end >= nextStart {
-                    addChip(id, occurrence, event.title, isReminder: false, isCompleted: false)  // covers the day
-                    continue
-                }
-                guard seen.insert(id).inserted else { continue }
-                opens[id] = occurrence
-                let s = start < dayStart ? 0 : wall(start)
-                var e = end >= nextStart ? 1440 : wall(end)
-                // DST fall-back: the wall end can be before the wall start; keep the real length.
-                if e < s, end > start { e = min(1440, s + Int(end.timeIntervalSince(start) / 60)) }
-                let (cs, ce) = clamp(s, e)
-                raws.append(Raw(id: id, title: event.title, start: cs, end: ce, color: color,
-                                isReminder: false, isCompleted: false, realStart: start, realEnd: end))
-            }
+            guard seen.insert(id).inserted else { continue }
+            opens[id] = occurrence
+            let s = start < dayStart ? 0 : wall(start)
+            var e = end >= nextStart ? 1440 : wall(end)
+            // DST fall-back: the wall end can be before the wall start; keep the real length.
+            if e < s, end > start { e = min(1440, s + Int(end.timeIntervalSince(start) / 60)) }
+            let (cs, ce) = clamp(s, e)
+            raws.append(Raw(id: id, title: event.title, start: cs, end: ce, color: color,
+                            isReminder: false, isCompleted: false, realStart: start, realEnd: end))
         case .reminder(let reminder):
             guard onDay else { continue }
             let hasTime = calendar.startOfDay(for: item.occurrence) != item.occurrence

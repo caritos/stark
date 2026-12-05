@@ -98,11 +98,11 @@ struct FullMonthView: View {
             guard !Task.isCancelled else { return }
             let inputs = layoutInputs
             guard inputs.capacity > 0 else { return }
-            let events = inputs.events, reminders = inputs.reminders, plans = inputs.plans
+            let plans = inputs.plans
             let apple = inputs.apple, today = inputs.today, capacity = inputs.capacity
             let (year, month0) = (inputs.month.year, inputs.month.month0)
             let result = await Task.detached(priority: .userInitiated) {
-                Self.computeLayout(events: events, reminders: reminders, plans: plans, apple: apple,
+                Self.computeLayout(plans: plans, apple: apple,
                                    year: year, month0: month0, today: today, capacity: capacity)
             }.value
             guard !Task.isCancelled else { return }
@@ -117,8 +117,6 @@ struct FullMonthView: View {
         let month: YearMonth
         let today: Date
         let capacity: Int
-        let events: [Event]
-        let reminders: [Reminder]
         let plans: [PlanBlock]
         let apple: AppleSnapshot
     }
@@ -133,23 +131,20 @@ struct FullMonthView: View {
 
     private var layoutInputs: LayoutInputs {
         LayoutInputs(month: visibleMonth, today: today, capacity: rowCapacity,
-                     events: [], reminders: [],
                      plans: planCache.applePlans,
                      apple: overlay.snapshot)
     }
 
-    /// The agenda's own rows over the grid (`gridDensity`'s call shape), laid out by `monthLayout`,
+    /// The agenda's own rows over the grid (`agendaWithApple`, as `gridDensity`), laid out by `monthLayout`,
     /// plus per-day counts. Pure; runs off the main actor.
     nonisolated private static func computeLayout(
-        events: [Event], reminders: [Reminder], plans: [PlanBlock], apple: AppleSnapshot,
+        plans: [PlanBlock], apple: AppleSnapshot,
         year: Int, month0: Int, today: Date, capacity: Int
     ) -> (weeks: [MonthWeek], counts: [String: DayDensity]) {
         let month = YearMonth(year: year, month0: month0)
         let calendar = Calendar(identifier: .gregorian)
         let range = MonthGrid.range(for: month)
-        let base = buildAgendaItems(events: events, reminders: reminders, in: range, today: today)
-        let items = agendaWithApple(local: base, snapshot: apple, plans: plans, range: range, today: today,
-                                    reminders: reminders, calendar: calendar)
+        let items = agendaWithApple(snapshot: apple, plans: plans, range: range, today: today, calendar: calendar)
         var counts: [String: DayDensity] = [:]
         for item in items where range.contains(item.displayDate) {
             let c = calendar.dateComponents([.year, .month, .day], from: item.displayDate)

@@ -72,7 +72,7 @@ struct PlannerAppleWriteFixTests {
     @Test("a planned undated Apple reminder is a planned row on its planned day")
     func plannedUndatedAppears() {
         let snap = AppleSnapshot(events: [], reminders: [apple("u1", "Call bank")])
-        let rows = agendaWithApple(local: [], snapshot: snap, plans: [undatedPlan], range: range, today: today)
+        let rows = agendaWithApple(snapshot: snap, plans: [undatedPlan], range: range, today: today)
         #expect(rows.count == 1)
         guard let row = rows.first else { return }
         #expect(row.title == "Call bank")
@@ -88,15 +88,15 @@ struct PlannerAppleWriteFixTests {
     @Test("an unplanned undated reminder stays out of the agenda; a completed one is not resurrected by its plan")
     func unplannedAndCompletedStayOut() {
         let open = AppleSnapshot(events: [], reminders: [apple("u1", "Call bank")])
-        #expect(agendaWithApple(local: [], snapshot: open, plans: [], range: range, today: today).isEmpty)
+        #expect(agendaWithApple(snapshot: open, plans: [], range: range, today: today).isEmpty)
         let done = AppleSnapshot(events: [], reminders: [apple("u1", "Call bank", done: true)])
-        #expect(agendaWithApple(local: [], snapshot: done, plans: [undatedPlan], range: range, today: today).isEmpty)
+        #expect(agendaWithApple(snapshot: done, plans: [undatedPlan], range: range, today: today).isEmpty)
     }
 
     @Test("two undated reminders with the same title match by id, never by title")
     func matchesByID() {
         let snap = AppleSnapshot(events: [], reminders: [apple("u1", "Call bank"), apple("u2", "Call bank")])
-        let rows = agendaWithApple(local: [], snapshot: snap, plans: [undatedPlan], range: range, today: today)
+        let rows = agendaWithApple(snapshot: snap, plans: [undatedPlan], range: range, today: today)
         #expect(rows.count == 1)
         guard case .reminder(let r) = rows.first?.kind else { Issue.record("no row"); return }
         #expect(r.id == "apple-u1")
@@ -107,7 +107,7 @@ struct PlannerAppleWriteFixTests {
         let snap = AppleSnapshot(events: [], reminders: [apple("u1", "Call bank")])
         var plan = undatedPlan
         plan.occurrence = at(11, 6)
-        #expect(agendaWithApple(local: [], snapshot: snap, plans: [plan], range: range, today: today).isEmpty)
+        #expect(agendaWithApple(snapshot: snap, plans: [plan], range: range, today: today).isEmpty)
     }
 
     @Test("the month grid counts a planned undated reminder on its planned day")

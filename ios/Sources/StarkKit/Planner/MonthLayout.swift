@@ -62,11 +62,11 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
         return indexByISO[DateMath.isoDate(year: y, month0: m - 1, day: d)]
     }
 
-    // Same span as `mergeAppleItems`: an Apple timed event ending exactly at midnight stops the
-    // instant before it. Local rows use the plain span, as `buildAgendaItems` does.
-    func span(of event: Event, source: AppleSource?) -> Int {
+    // Same span as `mergeAppleItems`: a timed event ending exactly at midnight stops the instant
+    // before it.
+    func span(of event: Event) -> Int {
         var e = event
-        if source != nil, !e.isAllDay, let end = e.end, end > e.start, calendar.startOfDay(for: end) == end {
+        if !e.isAllDay, let end = e.end, end > e.start, calendar.startOfDay(for: end) == end {
             e.end = end.addingTimeInterval(-1)
         }
         return spanDays(of: e, calendar: calendar)
@@ -82,9 +82,9 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
         guard let day = index(of: item.displayDate) else { continue }
         switch item.kind {
         case .event(let event):
-            if event.isAllDay || span(of: event, source: item.appleSource) > 0 {
+            if event.isAllDay || span(of: event) > 0 {
                 // Every occurrence of an Apple series shares one id but has its own start.
-                let key = item.appleSource == nil ? event.id : "\(event.id)|\(event.start.timeIntervalSince1970)"
+                let key = "\(event.id)|\(event.start.timeIntervalSince1970)"
                 var entry = barDays[key] ?? (event, item.appleSource, [])
                 entry.days.insert(day)
                 barDays[key] = entry
@@ -94,7 +94,7 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
                 timed[day].append((item.occurrence, event.title, line))
             }
         case .reminder(let reminder):
-            let recurring = item.appleSource?.isRecurringSeries == true || reminder.recurrence != nil
+            let recurring = item.appleSource?.isRecurringSeries == true
             let line = MonthLine(id: item.id, title: reminder.title,
                                  kind: .reminder(isCompleted: item.isCompleted, isRecurring: recurring))
             if item.isCompleted { done[day].append((item.occurrence, reminder.title, line)) }
@@ -107,7 +107,7 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
         let row: Int; let start: Int; let end: Int; let before: Bool; let after: Bool }
     var pieces: [Piece] = []
     for (eventID, entry) in barDays {
-        let span = span(of: entry.event, source: entry.source)
+        let span = span(of: entry.event)
         let present = entry.days.sorted()
         let holiday = entry.source?.calendarTitle.lowercased().contains("holiday") == true
         var i = 0
@@ -115,8 +115,8 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
         while i < present.count {
             let d0 = present[i]
             var chunkStart = d0
-            if first, entry.event.recurrence == nil {
-                // A one-off that began before the grid: its real start (possibly negative).
+            if first {
+                // An occurrence that began before the grid: its real start (possibly negative).
                 let startOffset = calendar.dateComponents(
                     [.day], from: calendar.startOfDay(for: days[0].date),
                     to: calendar.startOfDay(for: entry.event.start)).day ?? d0

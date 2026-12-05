@@ -21,7 +21,7 @@ struct AgendaWithAppleTests {
 
     @Test func appleReminderPlannedOnAnotherDayIsListedOncePerDay() {
         let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 3, 14), minutes: 30)
-        let rows = agendaWithApple(local: [], snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
+        let rows = agendaWithApple(snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
         #expect(rows.map(\.displayDate) == [at(11, 2), at(11, 3, 14)])
         #expect(rows.map(\.plan) == [nil, plan])
         #expect(Set(rows.map(\.id)).count == rows.count)
@@ -30,7 +30,7 @@ struct AgendaWithAppleTests {
 
     @Test func appleReminderPlannedOnItsOwnDayReplacesItsRow() {
         let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 2, 15), minutes: 30)
-        let rows = agendaWithApple(local: [], snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
+        let rows = agendaWithApple(snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
         #expect(rows.count == 1)
         #expect(rows.first?.plan == plan)
     }
@@ -38,13 +38,13 @@ struct AgendaWithAppleTests {
     @Test func isApplyPlansOnTheMergedRows() {
         let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 4, 9), minutes: 30)
         let merged = mergeAppleItems([], snapshot: snapshot, in: range, today: today, calendar: cal)
-        #expect(agendaWithApple(local: [], snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
+        #expect(agendaWithApple(snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
                 == applyPlans(merged, plans: [plan], today: today, apple: snapshot, calendar: cal))
     }
 
     @Test func emptySnapshotIsEmpty() {
         let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 4, 9), minutes: 30)
-        #expect(agendaWithApple(local: [], snapshot: .empty, plans: [plan], range: range, today: today, calendar: cal)
+        #expect(agendaWithApple(snapshot: .empty, plans: [plan], range: range, today: today, calendar: cal)
                 .isEmpty)
     }
 }

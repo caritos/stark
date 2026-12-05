@@ -182,7 +182,7 @@ struct TimelineLayoutFixTests {
     /// The Day/Week pipeline: rows for the shown days, then one day's layout.
     private func layout(apple: AppleSnapshot = .empty, days: ClosedRange<Date>, day: Date,
                         today: Date? = nil) -> DayTimeline {
-        let items = timelineAgendaItems(events: [], reminders: [], plans: [], apple: apple,
+        let items = timelineAgendaItems(plans: [], apple: apple,
                                         days: days, today: today ?? at(16, 8), calendar: c)
         return timelineLayout(items: items, day: day, calendar: c)
     }
