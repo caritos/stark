@@ -141,8 +141,9 @@ struct AgendaDaysTests {
     private var now: Date { dt("2026-09-20", hour: 10) }
 
     private func overdueItems() -> [AgendaItem] {
-        let reminder = Reminder(id: "r1", title: "Pay rent", dueDate: d("2026-09-10"))
-        return buildAgendaItems(events: [], reminders: [reminder], in: AgendaWindow.range(around: now), today: now)
+        let reminder = AppleFixtures.reminder("r1", title: "Pay rent", due: d("2026-09-10"))
+        return mergeAppleItems([], snapshot: AppleFixtures.snapshot(reminders: [reminder]),
+                               in: AgendaWindow.range(around: now), today: now)
     }
 
     @Test("an overdue-pinned reminder lands on today's day when today is inside the range")

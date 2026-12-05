@@ -80,10 +80,10 @@ struct AgendaWindowTests {
     func edgeDayEventsAreKept() {
         let today = dt("2026-09-20", hour: 10)
         let display = AgendaWindow.range(around: today)
-        let first = Event(id: "first", title: "First day 08:00", start: dt("2026-09-06", hour: 8))
-        let last = Event(id: "last", title: "Last day 20:00", start: dt("2026-11-19", hour: 20))
+        let first = AppleFixtures.event("first", title: "First day 08:00", start: dt("2026-09-06", hour: 8))
+        let last = AppleFixtures.event("last", title: "Last day 20:00", start: dt("2026-11-19", hour: 20))
 
-        let items = buildAgendaItems(events: [first, last], reminders: [], in: display, today: today)
+        let items = mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: [first, last]), in: display, today: today)
 
         #expect(Set(items.map(\.title)) == ["First day 08:00", "Last day 20:00"])
     }
@@ -92,10 +92,10 @@ struct AgendaWindowTests {
     func eventsJustOutsideAreExcluded() {
         let today = dt("2026-09-20", hour: 10)
         let display = AgendaWindow.range(around: today)
-        let before = Event(id: "before", title: "Day before", start: dt("2026-09-05", hour: 23, minute: 59))
-        let after = Event(id: "after", title: "Day after", start: dt("2026-11-20", hour: 0, minute: 0))
+        let before = AppleFixtures.event("before", title: "Day before", start: dt("2026-09-05", hour: 23, minute: 59))
+        let after = AppleFixtures.event("after", title: "Day after", start: dt("2026-11-20", hour: 0, minute: 0))
 
-        let items = buildAgendaItems(events: [before, after], reminders: [], in: display, today: today)
+        let items = mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: [before, after]), in: display, today: today)
 
         #expect(items.isEmpty)
     }
@@ -104,10 +104,10 @@ struct AgendaWindowTests {
     func edgeDayEventsGroupIntoEdgeDays() {
         let today = dt("2026-09-20", hour: 10)
         let display = AgendaWindow.range(around: today)
-        let first = Event(id: "first", title: "First day 08:00", start: dt("2026-09-06", hour: 8))
-        let last = Event(id: "last", title: "Last day 20:00", start: dt("2026-11-19", hour: 20))
+        let first = AppleFixtures.event("first", title: "First day 08:00", start: dt("2026-09-06", hour: 8))
+        let last = AppleFixtures.event("last", title: "Last day 20:00", start: dt("2026-11-19", hour: 20))
 
-        let items = buildAgendaItems(events: [first, last], reminders: [], in: display, today: today)
+        let items = mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: [first, last]), in: display, today: today)
         let days = groupAgendaByDay(items, in: display)
 
         #expect(days.first?.items.map(\.title) == ["First day 08:00"])
