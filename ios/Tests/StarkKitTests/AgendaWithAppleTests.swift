@@ -35,12 +35,16 @@ struct AgendaWithAppleTests {
         #expect(rows.first?.plan == plan)
     }
 
-    @Test func emptySnapshotIsApplyPlansOnLocalRows() {
-        let local = Reminder(id: "l1", title: "Local", dueDate: at(11, 2))
-        let items = buildAgendaItems(events: [], reminders: [local], in: range, today: today)
-        let plan = PlanBlock(id: "p1", reminderID: "l1", occurrence: at(11, 2), start: at(11, 4, 9), minutes: 30)
-        #expect(agendaWithApple(local: items, snapshot: .empty, plans: [plan], range: range, today: today,
-                                reminders: [local], calendar: cal)
-                == applyPlans(items, plans: [plan], today: today, reminders: [local], calendar: cal))
+    @Test func isApplyPlansOnTheMergedRows() {
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 4, 9), minutes: 30)
+        let merged = mergeAppleItems([], snapshot: snapshot, in: range, today: today, calendar: cal)
+        #expect(agendaWithApple(local: [], snapshot: snapshot, plans: [plan], range: range, today: today, calendar: cal)
+                == applyPlans(merged, plans: [plan], today: today, apple: snapshot, calendar: cal))
+    }
+
+    @Test func emptySnapshotIsEmpty() {
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r1", occurrence: at(11, 2), start: at(11, 4, 9), minutes: 30)
+        #expect(agendaWithApple(local: [], snapshot: .empty, plans: [plan], range: range, today: today, calendar: cal)
+                .isEmpty)
     }
 }

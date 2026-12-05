@@ -130,15 +130,4 @@ struct PlannerAppleWriteFixTests {
         #expect(lines.primary == "T - T")
         #expect(lines.secondary == nil)
     }
-
-    @Test("local planned items are unchanged")
-    func localUnchanged() {
-        let r = Reminder(id: "r", title: "R", dueDate: at(11, 20, 9))
-        let plan = PlanBlock(id: "LP", reminderID: "r", occurrence: at(11, 20, 9), start: at(11, 6, 9), minutes: 30)
-        let local = buildAgendaItems(events: [], reminders: [r], in: range, today: today)
-        let before = applyPlans(local, plans: [plan], today: today, reminders: [r])
-        let after = agendaWithApple(local: local, snapshot: .empty, plans: [plan], range: range, today: today, reminders: [r])
-        #expect(before == after)
-        #expect(after.count == 2)
-    }
 }

@@ -17,17 +17,26 @@ struct PlanAgendaTests {
         return cal.date(from: DateComponents(year: c.year, month: c.month0 + 1, day: c.day, hour: hour, minute: minute))!
     }
 
-    private func build(events: [Event] = [], reminders: [Reminder] = []) -> [AgendaItem] {
-        buildAgendaItems(events: events, reminders: reminders, in: display, today: today)
+    /// The agenda's Apple rows over the display range, no plans applied.
+    private func build(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = []) -> [AgendaItem] {
+        mergeAppleItems([], snapshot: AppleFixtures.snapshot(events: events, reminders: reminders),
+                        in: display, today: today, calendar: cal)
+    }
+    private func task(_ id: String, _ title: String, due: Date, done: Bool = false,
+                      isRecurring: Bool = false) -> AppleReminder {
+        AppleFixtures.task(id, title, due: due, done: done, isRecurring: isRecurring)
+    }
+    private func snapshot(_ reminders: [AppleReminder]) -> AppleSnapshot {
+        AppleFixtures.snapshot(reminders: reminders)
     }
 
     @Test("an overdue task planned for tomorrow stays overdue today and also appears tomorrow at its planned time")
     func overdueTaskPlannedTomorrowAppearsOnBothDays() {
         let missedAt = dt("2026-09-19", hour: 9, minute: 0)
-        let overdue = Reminder(id: "r", title: "Call bank", dueDate: missedAt)
-        let later = Reminder(id: "later", title: "Later", dueDate: dt("2026-09-21", hour: 15, minute: 0))
-        let meeting = Event(id: "e", title: "Meeting", start: dt("2026-09-21", hour: 10, minute: 0))
-        let plan = PlanBlock(id: "p1", reminderID: "r", occurrence: missedAt,
+        let overdue = task("r", "Call bank", due: missedAt)
+        let later = task("later", "Later", due: dt("2026-09-21", hour: 15, minute: 0))
+        let meeting = AppleFixtures.event("e", title: "Meeting", start: dt("2026-09-21", hour: 10, minute: 0))
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: missedAt,
                              start: dt("2026-09-21", hour: 14, minute: 0), minutes: 30)
 
         let items = build(events: [meeting], reminders: [overdue, later])
@@ -39,17 +48,17 @@ struct PlanAgendaTests {
         #expect(todayRow.isOverdue)
         #expect(todayRow.plan == nil)
         #expect(todayRow.plannedRange == nil)
-        #expect(todayRow.id == "r-\(missedAt.timeIntervalSince1970)")
+        #expect(todayRow.id == "apple-r-\(missedAt.timeIntervalSince1970)")
 
         // Tomorrow: event 10:00, planned task 14:00, reminder 15:00.
-        #expect(result[1].id == meeting.id + "-\(dt("2026-09-21", hour: 10, minute: 0).timeIntervalSince1970)")
+        #expect(result[1].id == "apple-" + meeting.id + "-\(dt("2026-09-21", hour: 10, minute: 0).timeIntervalSince1970)")
         let planned = result[2]
         #expect(planned.displayDate == dt("2026-09-21", hour: 14, minute: 0))
         #expect(planned.occurrence == missedAt)
         #expect(planned.isOverdue)
         #expect(planned.plan == plan)
         #expect(planned.plannedRange == dt("2026-09-21", hour: 14, minute: 0)...dt("2026-09-21", hour: 14, minute: 30))
-        #expect(planned.id == "r-\(missedAt.timeIntervalSince1970)-plan-p1")
+        #expect(planned.id == "apple-r-\(missedAt.timeIntervalSince1970)-plan-p1")
         #expect(planned.id != todayRow.id)
         #expect(result[3].title == "Later")
     }
@@ -57,12 +66,12 @@ struct PlanAgendaTests {
     @Test("a timed task planned on its own day is moved to the planned time, not duplicated")
     func timedTaskPlannedSameDayReplacesNotDuplicates() {
         let due = dt("2026-09-21", hour: 8, minute: 0)
-        let task = Reminder(id: "r", title: "Write report", dueDate: due)
-        let other = Reminder(id: "o", title: "Other", dueDate: dt("2026-09-21", hour: 11, minute: 0))
-        let plan = PlanBlock(id: "p1", reminderID: "r", occurrence: due,
+        let report = task("r", "Write report", due: due)
+        let other = task("o", "Other", due: dt("2026-09-21", hour: 11, minute: 0))
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: due,
                              start: dt("2026-09-21", hour: 13, minute: 0), minutes: 60)
 
-        let result = applyPlans(build(reminders: [task, other]), plans: [plan], today: today)
+        let result = applyPlans(build(reminders: [report, other]), plans: [plan], today: today)
 
         #expect(result.count == 2)
         #expect(result.map(\.title) == ["Other", "Write report"])
@@ -71,15 +80,15 @@ struct PlanAgendaTests {
         #expect(planned.occurrence == due)
         #expect(!planned.isOverdue)
         #expect(planned.plan == plan)
-        #expect(planned.id == "r-\(due.timeIntervalSince1970)-plan-p1")
-        #expect(task.dueDate == due)
+        #expect(planned.id == "apple-r-\(due.timeIntervalSince1970)-plan-p1")
+        #expect(report.due == due)
     }
 
     @Test("a plan whose day has passed is ignored")
     func lapsedPlanIgnored() {
         let missedAt = dt("2026-09-18", hour: 9, minute: 0)
-        let overdue = Reminder(id: "r", title: "Call bank", dueDate: missedAt)
-        let plan = PlanBlock(id: "p1", reminderID: "r", occurrence: missedAt,
+        let overdue = task("r", "Call bank", due: missedAt)
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: missedAt,
                              start: dt("2026-09-19", hour: 14, minute: 0), minutes: 30)
 
         let items = build(reminders: [overdue])
@@ -94,8 +103,8 @@ struct PlanAgendaTests {
     @Test("a completed task gets no planned copy")
     func completedTaskHasNoPlannedCopy() {
         let due = dt("2026-09-21", hour: 9, minute: 0)
-        let done = Reminder(id: "r", title: "Done", dueDate: due, isCompleted: true, completedDate: due)
-        let plan = PlanBlock(id: "p1", reminderID: "r", occurrence: due,
+        let done = task("r", "Done", due: due, done: true)
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: due,
                              start: dt("2026-09-21", hour: 13, minute: 0), minutes: 30)
 
         let items = build(reminders: [done])
@@ -108,76 +117,61 @@ struct PlanAgendaTests {
     @Test("a plan for another occurrence of the series, or naming an event, matches nothing")
     func planForOtherOccurrenceOrEventIgnored() {
         let due = dt("2026-09-21", hour: 9, minute: 0)
-        let task = Reminder(id: "r", title: "Task", dueDate: due)
-        let meeting = Event(id: "e", title: "Meeting", start: dt("2026-09-21", hour: 10, minute: 0))
-        let wrongDay = PlanBlock(id: "p1", reminderID: "r", occurrence: dt("2026-09-22", hour: 9, minute: 0),
+        let open = task("r", "Task", due: due)
+        let meeting = AppleFixtures.event("e", title: "Meeting", start: dt("2026-09-21", hour: 10, minute: 0))
+        let wrongDay = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: dt("2026-09-22", hour: 9, minute: 0),
                                  start: dt("2026-09-21", hour: 13, minute: 0), minutes: 30)
-        let onEvent = PlanBlock(id: "p2", reminderID: "e", occurrence: meeting.start,
+        let onEvent = PlanBlock(id: "p2", reminderID: "apple-e", occurrence: meeting.start,
                                 start: dt("2026-09-21", hour: 15, minute: 0), minutes: 30)
 
-        let items = build(events: [meeting], reminders: [task])
+        let items = build(events: [meeting], reminders: [open])
         #expect(applyPlans(items, plans: [wrongDay, onEvent], today: today) == items)
     }
 
     @Test("with no plans the output equals the input")
     func existingFixturesUnchangedWithoutPlans() {
-        let daily = RecurrenceRule(frequency: .daily)
         let reminders = [
-            Reminder(id: "a", title: "Overdue", dueDate: dt("2026-09-15", hour: 9, minute: 0)),
-            Reminder(id: "b", title: "Daily", dueDate: dt("2026-09-10", hour: 7, minute: 0), recurrence: daily),
-            Reminder(id: "c", title: "Done", dueDate: dt("2026-09-20", hour: 8, minute: 0), isCompleted: true,
-                     completedDate: dt("2026-09-20", hour: 8, minute: 0)),
-            Reminder(id: "d", title: "Future", dueDate: dt("2026-09-25", hour: 12, minute: 0)),
+            task("a", "Overdue", due: dt("2026-09-15", hour: 9, minute: 0)),
+            task("b", "Daily", due: dt("2026-09-10", hour: 7, minute: 0), isRecurring: true),
+            task("c", "Done", due: dt("2026-09-20", hour: 8, minute: 0), done: true),
+            task("d", "Future", due: dt("2026-09-25", hour: 12, minute: 0)),
         ]
-        let events = [
-            Event(id: "e1", title: "Standup", start: dt("2026-09-14", hour: 9, minute: 30), recurrence: daily),
-            Event(id: "e2", title: "Trip", start: cal.startOfDay(for: dt("2026-09-22", hour: 0, minute: 0)),
-                  end: cal.startOfDay(for: dt("2026-09-24", hour: 0, minute: 0)), isAllDay: true),
+        // A daily series is one occurrence per day sharing one id, as EventKit gives it.
+        let standups = (14...20).map {
+            AppleFixtures.event("e1", title: "Standup", start: dt("2026-09-\($0)", hour: 9, minute: 30))
+        }
+        let events = standups + [
+            AppleFixtures.event("e2", title: "Trip", start: cal.startOfDay(for: dt("2026-09-22", hour: 0, minute: 0)),
+                                end: cal.startOfDay(for: dt("2026-09-24", hour: 0, minute: 0)), isAllDay: true),
         ]
         let items = build(events: events, reminders: reminders)
         #expect(!items.isEmpty)
         #expect(applyPlans(items, plans: [], today: today) == items)
     }
 
-    @Test("a plan on a carried miss disappears once the miss is resolved")
-    func planOnCarriedMissGoneAfterCompletion() {
-        let daily = RecurrenceRule(frequency: .daily)
+    @Test("a plan on a repeating reminder's miss disappears once Apple moves it to its next occurrence")
+    func planOnMissGoneOnceResolved() {
         let firstMiss = dt("2026-09-17", hour: 9, minute: 0)
-        var master = Reminder(id: "r", title: "Stretch", dueDate: firstMiss, recurrence: daily)
-        let plan = PlanBlock(id: "p1", reminderID: "r", occurrence: firstMiss,
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: firstMiss,
                              start: dt("2026-09-21", hour: 8, minute: 0), minutes: 15)
+        let missed = [task("r", "Stretch", due: firstMiss, isRecurring: true)]
 
-        let before = applyPlans(build(reminders: [master]), plans: [plan], today: today)
+        let before = applyPlans(build(reminders: missed), plans: [plan], today: today, apple: snapshot(missed))
         #expect(before.contains { $0.plan == plan })
 
-        // Mirror the removed local store's completeReminder: exdate the miss and every later miss up to today,
-        // and add a completed one-off copy for the resolved occurrence.
-        let after = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: firstMiss))!
-        let todayEnd = cal.date(byAdding: .day, value: 1, to: todayStart)!.addingTimeInterval(-1)
-        let later = OccurrenceExpander.expand(reminder: master, in: after...todayEnd)
-        #expect(!later.isEmpty)
-        master.exceptionDates.append(firstMiss)
-        master.exceptionDates.append(contentsOf: later)
-        var copy = master
-        copy.id = "copy"
-        copy.recurrence = nil
-        copy.exceptionDates = []
-        copy.isCompleted = true
-        copy.completedDate = firstMiss
-        copy.dueDate = firstMiss
-        copy.seriesID = "r"
-
-        let resolved = applyPlans(build(reminders: [master, copy]), plans: [plan], today: today)
-        #expect(resolved.allSatisfy { $0.plan == nil })
+        // Completing it in Reminders: EventKit then holds the series' next occurrence instead.
+        let resolved = [task("r", "Stretch", due: dt("2026-09-18", hour: 9, minute: 0), isRecurring: true)]
+        let after = applyPlans(build(reminders: resolved), plans: [plan], today: today, apple: snapshot(resolved))
+        #expect(after.allSatisfy { $0.plan == nil })
     }
 
     @Test("an overdue row planned for today sorts at its planned time among the incomplete rows")
     func overdueRowPlannedTodaySortsByPlannedTime() {
         let missedAt = dt("2026-09-19", hour: 9, minute: 0)
-        let overdue = Reminder(id: "r", title: "Overdue", dueDate: missedAt)
-        let early = Reminder(id: "early", title: "Early", dueDate: dt("2026-09-20", hour: 8, minute: 0))
-        let late = Reminder(id: "late", title: "Late", dueDate: dt("2026-09-20", hour: 17, minute: 0))
-        let plan = PlanBlock(id: "p1", reminderID: "r", occurrence: missedAt,
+        let overdue = task("r", "Overdue", due: missedAt)
+        let early = task("early", "Early", due: dt("2026-09-20", hour: 8, minute: 0))
+        let late = task("late", "Late", due: dt("2026-09-20", hour: 17, minute: 0))
+        let plan = PlanBlock(id: "p1", reminderID: "apple-r", occurrence: missedAt,
                              start: dt("2026-09-20", hour: 12, minute: 0), minutes: 30)
 
         let result = applyPlans(build(reminders: [overdue, early, late]), plans: [plan], today: today)
@@ -198,11 +192,11 @@ struct PlanAgendaTests {
     @Test("a far-future one-off planned for tomorrow shows on tomorrow")
     func farFutureOneOffIsSynthesized() {
         let due = dt("2026-12-09", hour: 9, minute: 0) // +80 days
-        let far = Reminder(id: "far", title: "Far", dueDate: due)
-        let plan = farPlan("far", occurrence: due)
+        let far = task("far", "Far", due: due)
+        let plan = farPlan("apple-far", occurrence: due)
         let items = build(reminders: [far])
         #expect(items.isEmpty)
-        let result = applyPlans(items, plans: [plan], today: today, reminders: [far])
+        let result = applyPlans(items, plans: [plan], today: today, apple: snapshot([far]))
         #expect(result.count == 1)
         #expect(result.first?.plan == plan)
         #expect(result.first?.occurrence == due)
@@ -210,34 +204,32 @@ struct PlanAgendaTests {
         #expect(result.first?.isOverdue == false)
     }
 
+    /// The merge lists an open Apple reminder overdue at any age, so this pins the synthesis
+    /// alone, from rows that do not list the reminder.
     @Test("a one-off overdue by more than 90 days planned for tomorrow shows as overdue")
     func longOverdueOneOffIsSynthesized() {
         let due = dt("2026-05-01", hour: 9, minute: 0)
-        let old = Reminder(id: "old", title: "Old", dueDate: due)
-        let plan = farPlan("old", occurrence: due)
-        let items = build(reminders: [old])
-        #expect(items.isEmpty)
-        let result = applyPlans(items, plans: [plan], today: today, reminders: [old])
+        let old = task("old", "Old", due: due)
+        let plan = farPlan("apple-old", occurrence: due)
+        let result = applyPlans([], plans: [plan], today: today, apple: snapshot([old]))
         #expect(result.count == 1)
         #expect(result.first?.isOverdue == true)
         #expect(result.first?.occurrence == due)
         #expect(result.first?.plan == plan)
     }
 
-    @Test("completed, recurring, mismatched or missing reminders are not synthesized")
+    @Test("completed, mismatched or missing reminders are not synthesized")
     func onlyOpenMatchingOneOffsAreSynthesized() {
         let due = dt("2026-12-09", hour: 9, minute: 0)
-        let done = Reminder(id: "done", title: "Done", dueDate: due, isCompleted: true, completedDate: due)
-        let series = Reminder(id: "series", title: "Series", dueDate: due, recurrence: RecurrenceRule(frequency: .weekly))
-        let moved = Reminder(id: "moved", title: "Moved", dueDate: dt("2026-12-10", hour: 9, minute: 0))
+        let done = task("done", "Done", due: due, done: true)
+        let moved = task("moved", "Moved", due: dt("2026-12-10", hour: 9, minute: 0))
         let plans = [
-            PlanBlock(id: "a", reminderID: "done", occurrence: due, start: dt("2026-09-21", hour: 9, minute: 0), minutes: 30),
-            PlanBlock(id: "b", reminderID: "series", occurrence: due, start: dt("2026-09-21", hour: 10, minute: 0), minutes: 30),
-            PlanBlock(id: "c", reminderID: "moved", occurrence: due, start: dt("2026-09-21", hour: 11, minute: 0), minutes: 30),
-            PlanBlock(id: "d", reminderID: "missing", occurrence: due, start: dt("2026-09-21", hour: 12, minute: 0), minutes: 30),
+            PlanBlock(id: "a", reminderID: "apple-done", occurrence: due, start: dt("2026-09-21", hour: 9, minute: 0), minutes: 30),
+            PlanBlock(id: "c", reminderID: "apple-moved", occurrence: due, start: dt("2026-09-21", hour: 11, minute: 0), minutes: 30),
+            PlanBlock(id: "d", reminderID: "apple-missing", occurrence: due, start: dt("2026-09-21", hour: 12, minute: 0), minutes: 30),
         ]
         let items = build(reminders: [done, moved])
-        let result = applyPlans(items, plans: plans, today: today, reminders: [done, series, moved])
+        let result = applyPlans(items, plans: plans, today: today, apple: snapshot([done, moved]))
         #expect(result.allSatisfy { $0.plan == nil })
         #expect(result == items)
     }
@@ -245,8 +237,8 @@ struct PlanAgendaTests {
     @Test("a lapsed plan for a far one-off is not synthesized")
     func lapsedFarPlanIgnored() {
         let due = dt("2026-12-09", hour: 9, minute: 0)
-        let far = Reminder(id: "far", title: "Far", dueDate: due)
-        let plan = PlanBlock(id: "p", reminderID: "far", occurrence: due, start: dt("2026-09-19", hour: 9, minute: 0), minutes: 30)
-        #expect(applyPlans([], plans: [plan], today: today, reminders: [far]).isEmpty)
+        let far = task("far", "Far", due: due)
+        let plan = PlanBlock(id: "p", reminderID: "apple-far", occurrence: due, start: dt("2026-09-19", hour: 9, minute: 0), minutes: 30)
+        #expect(applyPlans([], plans: [plan], today: today, apple: snapshot([far])).isEmpty)
     }
 }

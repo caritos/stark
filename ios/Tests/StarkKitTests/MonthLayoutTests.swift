@@ -12,21 +12,25 @@ struct MonthLayoutTests {
         Calendar(identifier: .gregorian).date(bySettingHour: hour, minute: 0, second: 0, of: d(iso))!
     }
 
+    /// Every agenda row comes from Apple; rows built here carry a plain source unless given one.
+    private let eventSource = AppleSource(calendarID: "c", calendarTitle: "Work", colorHex: nil, isReminder: false)
+    private let reminderSource = AppleSource(calendarID: "l", calendarTitle: "Inbox", colorHex: nil, isReminder: true)
+
     private func rows(_ event: Event, from: String, days: Int, source: AppleSource? = nil) -> [AgendaItem] {
         (0..<days).map { k in
             let day = d(DateMath.addDays(from, k))
             return AgendaItem(kind: .event(event), occurrence: day, displayDate: day, isOverdue: false,
-                              appleSource: source)
+                              appleSource: source ?? eventSource)
         }
     }
     private func eventRow(_ event: Event, day: String, source: AppleSource? = nil) -> AgendaItem {
         let t = event.start
         return AgendaItem(kind: .event(event), occurrence: t, displayDate: d(day), isOverdue: false,
-                          appleSource: source)
+                          appleSource: source ?? eventSource)
     }
     private func reminderRow(_ r: Reminder, day: String, source: AppleSource? = nil) -> AgendaItem {
         AgendaItem(kind: .reminder(r), occurrence: r.dueDate ?? d(day), displayDate: d(day), isOverdue: false,
-                   appleSource: source)
+                   appleSource: source ?? reminderSource)
     }
     private func layout(_ items: [AgendaItem], cap: Int = 6) -> [MonthWeek] {
         monthLayout(items: items, month: month, rowCapacity: cap)
@@ -70,8 +74,12 @@ struct MonthLayoutTests {
     }
 
     @Test func dailyRepeatingAllDayEventStaysSeparateOneDayBars() {
-        let e = allDay("a", "2026-11-01")
-        let w = layout(rows(e, from: "2026-11-01", days: 7))
+        // One occurrence per day sharing one id, as EventKit gives a series.
+        let items = (0..<7).flatMap { k in
+            let day = DateMath.addDays("2026-11-01", k)
+            return rows(allDay("a", day), from: day, days: 1)
+        }
+        let w = layout(items)
         #expect(w[0].bars.count == 7)
         #expect(w[0].bars.allSatisfy { $0.startColumn == $0.endColumn })
     }
@@ -109,12 +117,11 @@ struct MonthLayoutTests {
     }
 
     @Test func recurringReminderLineFlagged() {
-        let local = Reminder(id: "l", title: "Local", dueDate: at("2026-11-04", 9),
-                             recurrence: RecurrenceRule(frequency: .weekly))
+        let first = Reminder(id: "l", title: "First", dueDate: at("2026-11-04", 9))
         let apple = Reminder(id: "a", title: "Apple", dueDate: at("2026-11-04", 10))
         let src = AppleSource(calendarID: "c", calendarTitle: "R", colorHex: nil, isReminder: true,
                               isRecurringSeries: true)
-        let lines = layout([reminderRow(local, day: "2026-11-04"),
+        let lines = layout([reminderRow(first, day: "2026-11-04", source: src),
                             reminderRow(apple, day: "2026-11-04", source: src)])[0].lines[3]
         #expect(lines[0].kind == .reminder(isCompleted: false, isRecurring: true))
         #expect(lines[1].kind == .reminder(isCompleted: false, isRecurring: true))
@@ -173,7 +180,7 @@ struct MonthLayoutTests {
     @Test func overdueReminderAppearsOnlyOnItsDisplayDay() {
         let r = Reminder(id: "r", title: "Late", dueDate: at("2026-11-02", 9))
         let item = AgendaItem(kind: .reminder(r), occurrence: at("2026-11-02", 9), displayDate: d("2026-11-10"),
-                              isOverdue: true)
+                              isOverdue: true, appleSource: reminderSource)
         let w = layout([item])
         #expect(w[1].lines[2].map(\.title) == ["Late"])
         #expect(w[0].lines.allSatisfy { $0.isEmpty })
@@ -228,7 +235,7 @@ struct MonthLayoutTests {
     // Known gap: a clipped RECURRING event (or an Apple series) has no known real start, so its
     // first grid day is taken as the chunk start and it does not report continuesBefore.
 
-    // MARK: Apple midnight ends, series, local repeating gaps
+    // MARK: Apple midnight ends, series, repeating gaps
 
     private let appleSrc = AppleSource(calendarID: "c", calendarTitle: "Work", colorHex: nil, isReminder: false)
     private func appleOccurrence(_ day: String, fromHour: Int, toDay: String, toHour: Int) -> AgendaItem {
@@ -263,14 +270,22 @@ struct MonthLayoutTests {
         #expect(w.bars.allSatisfy { $0.startColumn == $0.endColumn })
     }
 
-    @Test func weeklyMultiDayLocalEventNeverBarsAcrossDaysWithoutRows() {
-        // Thu 09:00 -> Mon 17:00 weekly (span 4). Nov 5-9 is one occurrence, Nov 12-16 the next.
-        let e = Event(id: "w", title: "Retreat", start: at("2026-11-05", 9), end: at("2026-11-09", 17),
-                      recurrence: RecurrenceRule(frequency: .weekly))
+    @Test func weeklyMultiDayEventNeverBarsAcrossDaysWithoutRows() {
+        // Thu 09:00 -> Mon 17:00 weekly (span 4), one occurrence per week sharing one id as
+        // EventKit gives it. Nov 5-9 is one occurrence, Nov 12-16 the next.
+        func occurrence(_ start: String) -> Event {
+            Event(id: "apple-w", title: "Retreat", start: at(start, 9), end: at(DateMath.addDays(start, 4), 17))
+        }
         // Also the occurrence that began Oct 29: only Nov 1-2 are in the grid.
-        let days = ["2026-11-01", "2026-11-02", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08",
-                    "2026-11-09", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16"]
-        let items = days.map { AgendaItem(kind: .event(e), occurrence: d($0), displayDate: d($0), isOverdue: false) }
+        let byStart: [(String, [String])] = [
+            ("2026-10-29", ["2026-11-01", "2026-11-02"]),
+            ("2026-11-05", ["2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08", "2026-11-09"]),
+            ("2026-11-12", ["2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16"]),
+        ]
+        let items = byStart.flatMap { start, days in
+            days.map { AgendaItem(kind: .event(occurrence(start)), occurrence: d($0), displayDate: d($0),
+                                  isOverdue: false, appleSource: appleSrc) }
+        }
         let w = layout(items)
         for week in w.prefix(3) {
             for bar in week.bars {

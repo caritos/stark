@@ -4,6 +4,11 @@ import Foundation
 @testable import StarkKit
 
 private let zoneIDs = ["America/New_York", "Asia/Tokyo", "Pacific/Honolulu", "UTC"]
+/// Every agenda row comes from Apple: the rows these tests build carry a plain source.
+private let timelineEventSource = AppleSource(calendarID: "cal", calendarTitle: "Work", colorHex: nil,
+                                              isReminder: false)
+private let timelineReminderSource = AppleSource(calendarID: "list", calendarTitle: "Inbox", colorHex: nil,
+                                                 isReminder: true)
 
 @Suite("timelineLayout")
 struct TimelineLayoutTests {
@@ -16,7 +21,12 @@ struct TimelineLayoutTests {
         c.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
     }
     private func row(_ e: Event, _ c: Calendar, day: Date, source: AppleSource? = nil) -> AgendaItem {
-        AgendaItem(kind: .event(e), occurrence: e.start, displayDate: day, isOverdue: false, appleSource: source)
+        AgendaItem(kind: .event(e), occurrence: e.start, displayDate: day, isOverdue: false,
+                   appleSource: source ?? timelineEventSource)
+    }
+    private func reminderRow(_ r: Reminder, occurrence: Date, day: Date) -> AgendaItem {
+        AgendaItem(kind: .reminder(r), occurrence: occurrence, displayDate: day, isOverdue: false,
+                   appleSource: timelineReminderSource)
     }
     private func timed(_ id: String, _ c: Calendar, _ sh: Int, _ eh: Int, day: Int = 18) -> AgendaItem {
         let e = Event(id: id, title: id, start: at(c, 2026, 11, day, sh), end: at(c, 2026, 11, day, eh))
@@ -96,14 +106,13 @@ struct TimelineLayoutTests {
     @Test(arguments: zoneIDs) func timedReminderIsThirtyMinuteBlock(_ z: String) {
         let c = cal(z)
         let r = Reminder(id: "r", title: "R", dueDate: at(c, 2026, 11, 18, 8, 15), isCompleted: true)
-        let item = AgendaItem(kind: .reminder(r), occurrence: r.dueDate!, displayDate: at(c, 2026, 11, 18), isOverdue: false)
+        let item = reminderRow(r, occurrence: r.dueDate!, day: at(c, 2026, 11, 18))
         let t = layout([item], c)
         #expect(t.blocks.count == 1)
         let b = t.blocks[0]
         #expect(b.isReminder && b.isCompleted && b.startMinute == 495 && b.endMinute == 525)
         let late = Reminder(id: "l", title: "L", dueDate: at(c, 2026, 11, 18, 23, 50))
-        let t2 = layout([AgendaItem(kind: .reminder(late), occurrence: late.dueDate!,
-                                    displayDate: at(c, 2026, 11, 18), isOverdue: false)], c)
+        let t2 = layout([reminderRow(late, occurrence: late.dueDate!, day: at(c, 2026, 11, 18))], c)
         #expect(t2.blocks[0].endMinute == 1440 && t2.blocks[0].endMinute - t2.blocks[0].startMinute >= 15)
     }
 
@@ -111,7 +120,7 @@ struct TimelineLayoutTests {
         let c = cal(z)
         let d = at(c, 2026, 11, 18)
         let r = Reminder(id: "r", title: "R", dueDate: d)
-        let t = layout([AgendaItem(kind: .reminder(r), occurrence: d, displayDate: d, isOverdue: false)], c)
+        let t = layout([reminderRow(r, occurrence: d, day: d)], c)
         #expect(t.blocks.isEmpty && t.allDay.map(\.title) == ["R"])
     }
 
@@ -159,9 +168,8 @@ struct TimelineLayoutTests {
 }
 
 /// Review fixes (stage 4a): real occurrence intervals for repeating and overnight events, the
-/// Day/Week item range, chip flags and the real times behind clamped blocks.
-/// Local series expand in the process time zone (as `buildAgendaItems` does), so those tests use
-/// the default calendar; run the suite under TZ=America/New_York, Asia/Tokyo, Pacific/Honolulu, UTC.
+/// Day/Week item range, chip flags and the real times behind clamped blocks. A repeating Apple
+/// event is one occurrence per date sharing one id, as EventKit gives it.
 @Suite("timelineLayout review fixes")
 struct TimelineLayoutFixTests {
     private let c = Calendar(identifier: .gregorian)
@@ -172,31 +180,47 @@ struct TimelineLayoutFixTests {
         at(first)...c.date(byAdding: .day, value: 1, to: at(last))!.addingTimeInterval(-1)
     }
     /// The Day/Week pipeline: rows for the shown days, then one day's layout.
-    private func layout(events: [Event] = [], reminders: [Reminder] = [], apple: AppleSnapshot = .empty,
-                        days: ClosedRange<Date>, day: Date, today: Date? = nil) -> DayTimeline {
-        let items = timelineAgendaItems(events: events, reminders: reminders, plans: [], apple: apple,
+    private func layout(apple: AppleSnapshot = .empty, days: ClosedRange<Date>, day: Date,
+                        today: Date? = nil) -> DayTimeline {
+        let items = timelineAgendaItems(events: [], reminders: [], plans: [], apple: apple,
                                         days: days, today: today ?? at(16, 8), calendar: c)
         return timelineLayout(items: items, day: day, calendar: c)
+    }
+    private func layout(reminders: [AppleReminder], days: ClosedRange<Date>, day: Date) -> DayTimeline {
+        layout(apple: AppleFixtures.snapshot(reminders: reminders), days: days, day: day)
+    }
+    /// One occurrence of series `id` per start day, each lasting `start` to `end` shifted alike.
+    private func series(_ id: String, _ title: String, start: Date, end: Date, days: [Int]) -> AppleSnapshot {
+        let first = c.component(.day, from: start)
+        let events = days.map { d -> AppleCalendarEvent in
+            let shift = { (date: Date) in self.c.date(byAdding: .day, value: d - first, to: date)! }
+            return AppleFixtures.event(id, title: title, start: shift(start), end: shift(end))
+        }
+        return AppleFixtures.snapshot(events: events)
+    }
+    private func row(_ kind: AgendaItem.Kind, _ occurrence: Date, _ display: Date) -> AgendaItem {
+        let source: AppleSource
+        if case .reminder = kind { source = timelineReminderSource } else { source = timelineEventSource }
+        return AgendaItem(kind: kind, occurrence: occurrence, displayDate: display, isOverdue: false,
+                          appleSource: source)
     }
     private func spans(_ t: DayTimeline) -> [[Int]] {
         t.blocks.map { [$0.startMinute, $0.endMinute] }.sorted { $0[0] < $1[0] }
     }
 
     // Nov 18 2026 is a Wednesday.
-    @Test func localWeeklyOvernightShowsItsAfterMidnightPart() {
-        let e = Event(id: "w", title: "W", start: at(18, 22), end: at(19, 2),
-                      recurrence: RecurrenceRule(frequency: .weekly))
-        let thu = layout(events: [e], days: dayRange(19, 19), day: at(19))
+    @Test func weeklyOvernightShowsItsAfterMidnightPart() {
+        let snap = series("w", "W", start: at(18, 22), end: at(19, 2), days: [18, 25])
+        let thu = layout(apple: snap, days: dayRange(19, 19), day: at(19))
         #expect(spans(thu) == [[0, 120]])
         #expect(thu.blocks[0].start == at(18, 22))
-        let wed = layout(events: [e], days: dayRange(18, 18), day: at(18))
+        let wed = layout(apple: snap, days: dayRange(18, 18), day: at(18))
         #expect(spans(wed) == [[1320, 1440]])
     }
 
-    @Test func localDailyOvernightHasBothPartsWithUniqueIDs() {
-        let e = Event(id: "d", title: "D", start: at(18, 22), end: at(19, 1),
-                      recurrence: RecurrenceRule(frequency: .daily))
-        let t = layout(events: [e], days: dayRange(19, 19), day: at(19))
+    @Test func dailyOvernightHasBothPartsWithUniqueIDs() {
+        let snap = series("d", "D", start: at(18, 22), end: at(19, 1), days: [18, 19, 20])
+        let t = layout(apple: snap, days: dayRange(19, 19), day: at(19))
         #expect(spans(t) == [[0, 60], [1320, 1440]])
         #expect(Set(t.blocks.map(\.id)).count == 2)
         #expect(t.blocks.allSatisfy { $0.columnCount == 1 })
@@ -205,17 +229,16 @@ struct TimelineLayoutFixTests {
         #expect(opened == [at(18, 22), at(19, 22)])
     }
 
-    @Test func localThreeDaySeriesClipsEndsAndChipsTheMiddle() {
+    @Test func threeDaySeriesClipsEndsAndChipsTheMiddle() {
         // Mon Nov 16 10:00 to Wed Nov 18 15:00, weekly.
-        let e = Event(id: "c", title: "C", start: at(16, 10), end: at(18, 15),
-                      recurrence: RecurrenceRule(frequency: .weekly))
+        let snap = series("c", "C", start: at(16, 10), end: at(18, 15), days: [16, 23])
         let days = dayRange(15, 21)
-        #expect(spans(layout(events: [e], days: days, day: at(16))) == [[600, 1440]])
-        let tue = layout(events: [e], days: days, day: at(17))
+        #expect(spans(layout(apple: snap, days: days, day: at(16))) == [[600, 1440]])
+        let tue = layout(apple: snap, days: days, day: at(17))
         #expect(tue.blocks.isEmpty && tue.allDay.map(\.title) == ["C"])
-        #expect(spans(layout(events: [e], days: days, day: at(18))) == [[0, 900]])
+        #expect(spans(layout(apple: snap, days: days, day: at(18))) == [[0, 900]])
         // Next week's occurrence too.
-        #expect(spans(layout(events: [e], days: dayRange(22, 28), day: at(25))) == [[0, 900]])
+        #expect(spans(layout(apple: snap, days: dayRange(22, 28), day: at(25))) == [[0, 900]])
     }
 
     @Test func appleDailyOvernightKeepsItsMorningPart() {
@@ -237,18 +260,18 @@ struct TimelineLayoutFixTests {
 
     @Test func repeatingReminderListedOnlyOnceInAWeek() {
         // Due today (Mon Nov 16) at 9:00, not done: the agenda lists it once, today.
-        let r = Reminder(id: "r", title: "R", dueDate: at(16, 9), recurrence: RecurrenceRule(frequency: .daily))
+        let r = AppleFixtures.task("r", "R", due: at(16, 9), isRecurring: true)
         let days = dayRange(15, 21)
         let perDay = (15...21).map { layout(reminders: [r], days: days, day: at($0)).blocks.count }
         #expect(perDay == [0, 1, 0, 0, 0, 0, 0])
         // Day view on a later day: not listed there either.
         #expect(layout(reminders: [r], days: dayRange(18, 18), day: at(18)).blocks.isEmpty)
-        // Once today's is done, only the next occurrence is listed.
-        let done = Reminder(id: "r", title: "R", dueDate: at(17, 9), recurrence: RecurrenceRule(frequency: .daily))
+        // Once today's is done, Reminders holds only the next occurrence.
+        let done = AppleFixtures.task("r", "R", due: at(17, 9), isRecurring: true)
         let next = (15...21).map { layout(reminders: [done], days: days, day: at($0)).blocks.count }
         #expect(next == [0, 0, 1, 0, 0, 0, 0])
         // A one-off in a past week still shows.
-        let old = Reminder(id: "o", title: "O", dueDate: at(3, 9), isCompleted: true)
+        let old = AppleFixtures.task("o", "O", due: at(3, 9), done: true)
         #expect(layout(reminders: [old], days: dayRange(1, 7), day: at(3)).blocks.count == 1)
     }
 
@@ -258,9 +281,9 @@ struct TimelineLayoutFixTests {
         let open = Reminder(id: "o", title: "O", dueDate: d)
         let allDay = Event(id: "a", title: "A", start: d, isAllDay: true)
         let t = timelineLayout(items: [
-            AgendaItem(kind: .reminder(done), occurrence: d, displayDate: d, isOverdue: false),
-            AgendaItem(kind: .reminder(open), occurrence: d, displayDate: d, isOverdue: false),
-            AgendaItem(kind: .event(allDay), occurrence: d, displayDate: d, isOverdue: false),
+            row(.reminder(done), d, d),
+            row(.reminder(open), d, d),
+            row(.event(allDay), d, d),
         ], day: d, calendar: c)
         let byTitle = Dictionary(uniqueKeysWithValues: t.allDay.map { ($0.title, $0) })
         #expect(byTitle["R"]!.isReminder && byTitle["R"]!.isCompleted)
@@ -273,9 +296,9 @@ struct TimelineLayoutFixTests {
         let overnight = Event(id: "o", title: "O", start: at(18, 22), end: at(19, 2))
         let toMidnight = Event(id: "m", title: "M", start: at(18, 20), end: at(19))
         let rows = [
-            AgendaItem(kind: .reminder(late), occurrence: at(18, 23, 50), displayDate: at(18, 23, 50), isOverdue: false),
-            AgendaItem(kind: .event(overnight), occurrence: at(18, 22), displayDate: at(18, 22), isOverdue: false),
-            AgendaItem(kind: .event(toMidnight), occurrence: at(18, 20), displayDate: at(18, 20), isOverdue: false),
+            row(.reminder(late), at(18, 23, 50), at(18, 23, 50)),
+            row(.event(overnight), at(18, 22), at(18, 22)),
+            row(.event(toMidnight), at(18, 20), at(18, 20)),
         ]
         let wed = Dictionary(uniqueKeysWithValues: timelineLayout(items: rows, day: at(18), calendar: c)
             .blocks.map { ($0.title, $0) })
@@ -284,16 +307,14 @@ struct TimelineLayoutFixTests {
         #expect(!wed["O"]!.startIsOtherDay && wed["O"]!.endIsOtherDay)
         // Ending exactly at midnight reads as this day's 12:00 AM, not another day.
         #expect(wed["M"]!.end == at(19) && !wed["M"]!.endIsOtherDay)
-        let thu = timelineLayout(items: [AgendaItem(kind: .event(overnight), occurrence: at(19), displayDate: at(19),
-                                                    isOverdue: false)], day: at(19), calendar: c).blocks[0]
+        let thu = timelineLayout(items: [row(.event(overnight), at(19), at(19))], day: at(19), calendar: c).blocks[0]
         #expect(thu.startMinute == 0 && thu.start == at(18, 22) && thu.startIsOtherDay && !thu.endIsOtherDay)
     }
 
     @Test func midnightReminderIsAChip() {
         // Known behaviour: a reminder due at exactly 00:00 reads as date-only.
         let r = Reminder(id: "r", title: "R", dueDate: at(18))
-        let t = timelineLayout(items: [AgendaItem(kind: .reminder(r), occurrence: at(18), displayDate: at(18),
-                                                  isOverdue: false)], day: at(18), calendar: c)
+        let t = timelineLayout(items: [row(.reminder(r), at(18), at(18))], day: at(18), calendar: c)
         #expect(t.blocks.isEmpty && t.allDay.count == 1)
     }
 
@@ -304,8 +325,7 @@ struct TimelineLayoutFixTests {
         let start = Date(timeIntervalSince1970: 1_793_511_000)  // 2026-11-01T05:30:00Z
         let e = Event(id: "f", title: "F", start: start, end: start.addingTimeInterval(45 * 60))
         let day = ny.startOfDay(for: start)
-        let t = timelineLayout(items: [AgendaItem(kind: .event(e), occurrence: start, displayDate: start, isOverdue: false)],
-                               day: day, calendar: ny)
+        let t = timelineLayout(items: [row(.event(e), start, start)], day: day, calendar: ny)
         #expect(t.blocks.map(\.startMinute) == [90])
         #expect(t.blocks.map(\.endMinute) == [135])
     }

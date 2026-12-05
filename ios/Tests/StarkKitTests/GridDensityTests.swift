@@ -48,6 +48,33 @@ struct GridDensityTests {
         #expect(result.count == 5)
     }
 
+    @Test("items on the first and last cell count; 23:59:59 before the first and 00:00 after the last do not")
+    func gridEdgesAreExact() {
+        let cal = Calendar(identifier: .gregorian)
+        let cells = MonthGrid.days(for: sept)
+        let first = cal.startOfDay(for: cells[0].date)
+        let last = cal.startOfDay(for: cells[cells.count - 1].date)
+        let afterLast = cal.date(byAdding: .day, value: 1, to: last)!
+        let events = [
+            AppleFixtures.event("before", start: first.addingTimeInterval(-1)),
+            AppleFixtures.event("first", start: first),
+            AppleFixtures.event("last", start: afterLast.addingTimeInterval(-1)),
+            AppleFixtures.event("after", start: afterLast),
+        ]
+        // Completed reminders (never pinned to today) on the same four instants.
+        let reminders = events.map {
+            AppleFixtures.reminder("r-\($0.id)", due: $0.start, isCompleted: true, completedAt: $0.start)
+        }
+
+        let result = grid(events: events, reminders: reminders)
+
+        #expect(cells[0].iso == "2026-08-30")
+        #expect(result == [
+            cells[0].iso: DayDensity(tasks: 1, events: 1),
+            cells[cells.count - 1].iso: DayDensity(tasks: 1, events: 1),
+        ])
+    }
+
     @Test("an overdue reminder counts on today's cell, not its missed day")
     func overdueCountsOnToday() {
         let reminders = [reminder("r1", "2026-09-01")]
