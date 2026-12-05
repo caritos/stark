@@ -11,17 +11,18 @@ struct PlanDraftTests {
     var today: Date { at(2026, 11, 2, 10) }
     var day: Date { at(2026, 11, 3) }
 
-    func model(reminders: [Reminder], events: [Event] = [], plans: [PlanBlock] = []) -> DayPlanModel {
-        DayPlanModel.make(day: day, events: events, reminders: reminders, plans: plans, today: today)
+    func model(reminders: [AppleReminder], events: [AppleCalendarEvent] = [], plans: [PlanBlock] = []) -> DayPlanModel {
+        DayPlanModel.make(day: day, events: [], reminders: [], plans: plans, today: today,
+                          apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
     func item(_ model: DayPlanModel, _ id: String) -> AgendaItem {
         (model.tray + model.timed).first {
-            if case .reminder(let r) = $0.kind { return r.id == id } else { return false }
+            if case .reminder(let r) = $0.kind { return r.id == "apple-\(id)" } else { return false }
         }!
     }
 
     @Test func placeUsesDefaultThirty() {
-        let r = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
+        let r = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
         let m = model(reminders: [r])
         var draft = PlanDraft(model: m)
         let ok1 = draft.place(item(m, "a"), at: at(2026, 11, 3, 9, 7))
@@ -29,12 +30,12 @@ struct PlanDraftTests {
         #expect(draft.blocks.count == 1)
         #expect(draft.blocks[0].minutes == 30)
         #expect(draft.blocks[0].start == at(2026, 11, 3, 9))
-        #expect(draft.blocks[0].reminderID == "a")
+        #expect(draft.blocks[0].reminderID == "apple-a")
         #expect(draft.blocks[0].occurrence == at(2026, 10, 30, 9))
     }
 
     @Test func placeEventIsRefused() {
-        let e = Event(id: "e", title: "Meet", start: at(2026, 11, 3, 13), end: at(2026, 11, 3, 14))
+        let e = AppleFixtures.event("e", title: "Meet", start: at(2026, 11, 3, 13), end: at(2026, 11, 3, 14))
         let m = model(reminders: [], events: [e])
         var draft = PlanDraft(model: m)
         let ok2 = draft.place(m.events[0], at: at(2026, 11, 3, 9))
@@ -43,7 +44,7 @@ struct PlanDraftTests {
     }
 
     @Test func movingTimedTaskCreatesBlockAndLeavesReminder() {
-        let r = Reminder(id: "t", title: "T", dueDate: at(2026, 11, 3, 15))
+        let r = AppleFixtures.task("t", "T", due: at(2026, 11, 3, 15))
         let before = r
         let m = model(reminders: [r])
         var draft = PlanDraft(model: m)
@@ -52,11 +53,11 @@ struct PlanDraftTests {
         #expect(draft.blocks.count == 1)
         #expect(draft.blocks[0].start == at(2026, 11, 3, 10))
         #expect(r == before)
-        #expect(r.dueDate == at(2026, 11, 3, 15))
+        #expect(r.due == at(2026, 11, 3, 15))
     }
 
     @Test func placingAlreadyPlacedItemMovesIt() {
-        let r = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
+        let r = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
         let m = model(reminders: [r])
         var draft = PlanDraft(model: m)
         _ = draft.place(item(m, "a"), at: at(2026, 11, 3, 9))
@@ -67,7 +68,7 @@ struct PlanDraftTests {
     }
 
     @Test func removeReturnsToTray() {
-        let r = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
+        let r = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
         let m0 = model(reminders: [r])
         var draft = PlanDraft(model: m0)
         _ = draft.place(item(m0, "a"), at: at(2026, 11, 3, 9))
@@ -80,8 +81,8 @@ struct PlanDraftTests {
     }
 
     @Test func hasChangesFalseUntilEdited() {
-        let r = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
-        let block = PlanBlock(id: "b", reminderID: "a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
+        let r = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
+        let block = PlanBlock(id: "b", reminderID: "apple-a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
         let m = model(reminders: [r], plans: [block])
         var draft = PlanDraft(model: m)
         #expect(draft.hasChanges == false)
@@ -96,10 +97,10 @@ struct PlanDraftTests {
     }
 
     @Test func overlappingMoveIsShiftedToFreeSlot() {
-        let r1 = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
-        let r2 = Reminder(id: "c", title: "C", dueDate: at(2026, 10, 30, 9))
-        let b1 = PlanBlock(id: "b1", reminderID: "a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 60)
-        let b2 = PlanBlock(id: "b2", reminderID: "c", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 12), minutes: 30)
+        let r1 = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
+        let r2 = AppleFixtures.task("c", "C", due: at(2026, 10, 30, 9))
+        let b1 = PlanBlock(id: "b1", reminderID: "apple-a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 60)
+        let b2 = PlanBlock(id: "b2", reminderID: "apple-c", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 12), minutes: 30)
         let m = model(reminders: [r1, r2], plans: [b1, b2])
         var draft = PlanDraft(model: m)
         let ok7 = draft.move(id: "b2", to: at(2026, 11, 3, 9, 15))
@@ -113,10 +114,10 @@ struct PlanDraftTests {
     }
 
     @Test func resizeRespectsNeighbour() {
-        let r1 = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
-        let r2 = Reminder(id: "c", title: "C", dueDate: at(2026, 10, 30, 9))
-        let b1 = PlanBlock(id: "b1", reminderID: "a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
-        let b2 = PlanBlock(id: "b2", reminderID: "c", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 10), minutes: 30)
+        let r1 = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
+        let r2 = AppleFixtures.task("c", "C", due: at(2026, 10, 30, 9))
+        let b1 = PlanBlock(id: "b1", reminderID: "apple-a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
+        let b2 = PlanBlock(id: "b2", reminderID: "apple-c", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 10), minutes: 30)
         let m = model(reminders: [r1, r2], plans: [b1, b2])
         var draft = PlanDraft(model: m)
         draft.resize(id: "b1", toMinutes: 180)
@@ -128,11 +129,11 @@ struct PlanDraftTests {
     // MARK: Retained entries (saved blocks the model does not show)
 
     @Test func completedAndUnknownTaskBlocksAreRetainedOnSave() {
-        let open = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
-        let done = Reminder(id: "d", title: "D", dueDate: at(2026, 11, 3, 8), isCompleted: true, completedDate: at(2026, 11, 3, 8))
-        let visible = PlanBlock(id: "v", reminderID: "a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
-        let completed = PlanBlock(id: "c", reminderID: "d", occurrence: at(2026, 11, 3, 8), start: at(2026, 11, 3, 13), minutes: 30)
-        let unloaded = PlanBlock(id: "u", reminderID: "elsewhere", occurrence: at(2027, 2, 1, 9), start: at(2026, 11, 3, 15), minutes: 60)
+        let open = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
+        let done = AppleFixtures.task("d", "D", due: at(2026, 11, 3, 8), done: true)
+        let visible = PlanBlock(id: "v", reminderID: "apple-a", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
+        let completed = PlanBlock(id: "c", reminderID: "apple-d", occurrence: at(2026, 11, 3, 8), start: at(2026, 11, 3, 13), minutes: 30)
+        let unloaded = PlanBlock(id: "u", reminderID: "apple-elsewhere", occurrence: at(2027, 2, 1, 9), start: at(2026, 11, 3, 15), minutes: 60)
         let saved = [visible, completed, unloaded]
         let m = model(reminders: [open, done], plans: saved)
         #expect(m.blocks.map(\.id) == ["v"])
@@ -147,19 +148,19 @@ struct PlanDraftTests {
     }
 
     @Test func retainedBlocksDoNotBlockPlacement() {
-        let open = Reminder(id: "a", title: "A", dueDate: at(2026, 10, 30, 9))
+        let open = AppleFixtures.task("a", "A", due: at(2026, 10, 30, 9))
         // A retained block for an unloaded task sits at 09:00-10:00.
-        let unloaded = PlanBlock(id: "u", reminderID: "elsewhere", occurrence: at(2027, 2, 1, 9), start: at(2026, 11, 3, 9), minutes: 60)
+        let unloaded = PlanBlock(id: "u", reminderID: "apple-elsewhere", occurrence: at(2027, 2, 1, 9), start: at(2026, 11, 3, 9), minutes: 60)
         let m = model(reminders: [open], plans: [unloaded])
         var draft = PlanDraft(model: m, saved: [unloaded])
         let ok = draft.place(item(m, "a"), at: at(2026, 11, 3, 9))
         #expect(ok)
-        #expect(draft.blocks.first { $0.reminderID == "a" }?.start == at(2026, 11, 3, 9))
+        #expect(draft.blocks.first { $0.reminderID == "apple-a" }?.start == at(2026, 11, 3, 9))
         #expect(draft.blocksToSave.count == 2)
     }
 
     @Test func savedBlocksOnOtherDaysAreNotRetained() {
-        let other = PlanBlock(id: "o", reminderID: "x", occurrence: at(2026, 11, 4, 9), start: at(2026, 11, 4, 9), minutes: 30)
+        let other = PlanBlock(id: "o", reminderID: "apple-x", occurrence: at(2026, 11, 4, 9), start: at(2026, 11, 4, 9), minutes: 30)
         let m = model(reminders: [])
         let draft = PlanDraft(model: m, saved: [other])
         #expect(draft.blocksToSave.isEmpty)
@@ -177,18 +178,19 @@ struct PlanDraftDoneBlockTests {
     var today: Date { at(2026, 11, 2, 10) }
     var day: Date { at(2026, 11, 2) }
 
-    let open = Reminder(id: "a", title: "A", dueDate: Calendar(identifier: .gregorian)
+    let open = AppleFixtures.task("a", "A", due: Calendar(identifier: .gregorian)
         .date(from: DateComponents(year: 2026, month: 10, day: 30, hour: 9))!)
-    var done: Reminder {
-        Reminder(id: "d", title: "Done", dueDate: at(2026, 11, 2), isCompleted: true, completedDate: at(2026, 11, 2))
+    var done: AppleReminder {
+        AppleFixtures.task("d", "Done", due: at(2026, 11, 2), done: true)
     }
     /// The done block sits at 09:00-10:00.
     var doneBlock: PlanBlock {
-        PlanBlock(id: "done", reminderID: "d", occurrence: at(2026, 11, 2), start: at(2026, 11, 2, 9), minutes: 60)
+        PlanBlock(id: "done", reminderID: "apple-d", occurrence: at(2026, 11, 2), start: at(2026, 11, 2, 9), minutes: 60)
     }
 
     func model(plans: [PlanBlock]) -> DayPlanModel {
-        DayPlanModel.make(day: day, events: [], reminders: [open, done], plans: plans, today: today)
+        DayPlanModel.make(day: day, events: [], reminders: [], plans: plans, today: today,
+                          apple: AppleFixtures.snapshot(reminders: [open, done]))
     }
     func item(_ model: DayPlanModel) -> AgendaItem { model.tray.first { $0.title == "A" }! }
 

@@ -47,6 +47,22 @@ enum AppleFixtures {
                       calendar: calendar, url: url, isRecurring: isRecurring)
     }
 
+    /// A reminder written the way the planner tests think of a task: `due` at local midnight is
+    /// date-only, any other time is timed; `done` completes it (completed at its due date).
+    /// The title defaults to the id. The merged row's id is `apple-<id>`.
+    static func task(_ id: String, _ title: String? = nil, due: Date?, done: Bool = false,
+                     isRecurring: Bool = false, calendar: AppleCalendarInfo = AppleFixtures.list()) -> AppleReminder {
+        let cal = Calendar(identifier: .gregorian)
+        let hasTime = due.map { cal.startOfDay(for: $0) != $0 } ?? false
+        return reminder(id, title: title ?? id, due: due, dueHasTime: hasTime, isCompleted: done,
+                        completedAt: done ? due : nil, calendar: calendar, isRecurring: isRecurring)
+    }
+
+    /// A model id (`apple-<id>`) back to the fixture's own id; any other id unchanged.
+    static func bareID(_ id: String) -> String {
+        id.hasPrefix(ItemOrigin.applePrefix) ? String(id.dropFirst(ItemOrigin.applePrefix.count)) : id
+    }
+
     static func snapshot(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = [],
                          birthYears: [String: Int] = [:]) -> AppleSnapshot {
         AppleSnapshot(events: events, reminders: reminders, birthYears: birthYears)

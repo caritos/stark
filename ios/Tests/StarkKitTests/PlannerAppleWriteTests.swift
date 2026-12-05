@@ -28,9 +28,10 @@ struct PlannerAppleWriteTests {
     // MARK: PlanSession async save (the router's replacePlans is async)
 
     func draft(day: Int) -> PlanDraft {
-        let r = Reminder(id: "r\(day)", title: "R", dueDate: at(11, 1, 9))
-        let saved = PlanBlock(reminderID: r.id, occurrence: at(11, 1, 9), start: at(11, day, 9), minutes: 30)
-        let model = DayPlanModel.make(day: at(11, day), events: [], reminders: [r], plans: [saved], today: at(11, 4, 10))
+        let r = AppleFixtures.task("r\(day)", "R", due: at(11, 1, 9))
+        let saved = PlanBlock(reminderID: "apple-\(r.id)", occurrence: at(11, 1, 9), start: at(11, day, 9), minutes: 30)
+        let model = DayPlanModel.make(day: at(11, day), events: [], reminders: [], plans: [saved], today: at(11, 4, 10),
+                                      apple: AppleFixtures.snapshot(reminders: [r]))
         var draft = PlanDraft(model: model, saved: [saved])
         draft.remove(id: saved.id)
         return draft

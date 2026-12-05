@@ -10,10 +10,11 @@ struct PlanSessionTests {
     }
     var today: Date { at(4, 10) }
 
-    func reminder(_ id: String) -> Reminder { Reminder(id: id, title: id, dueDate: at(1, 9)) }
+    func reminder(_ id: String) -> AppleReminder { AppleFixtures.task(id, due: at(1, 9)) }
 
-    func model(_ day: Int, _ reminders: [Reminder] = [], plans: [PlanBlock] = []) -> DayPlanModel {
-        DayPlanModel.make(day: at(day), events: [], reminders: reminders, plans: plans, today: today)
+    func model(_ day: Int, _ reminders: [AppleReminder] = [], plans: [PlanBlock] = []) -> DayPlanModel {
+        DayPlanModel.make(day: at(day), events: [], reminders: [], plans: plans, today: today,
+                          apple: AppleFixtures.snapshot(reminders: reminders))
     }
     /// A draft for `day` that differs from its saved state.
     func changedDraft(_ day: Int, id: String = "a") -> PlanDraft {
@@ -25,7 +26,7 @@ struct PlanSessionTests {
     }
     func unchangedDraft(_ day: Int) -> PlanDraft { PlanDraft(model: model(day)) }
     func block(_ id: String, day: Int, hour: Int = 9) -> PlanBlock {
-        PlanBlock(reminderID: id, occurrence: at(1, 9), start: at(day, hour), minutes: 30)
+        PlanBlock(reminderID: "apple-\(id)", occurrence: at(1, 9), start: at(day, hour), minutes: 30)
     }
 
     /// A draft for `day` holding one block that was moved off its saved start (non-empty, changed).

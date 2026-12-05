@@ -23,11 +23,13 @@ struct TrayPaneTests {
     @Test func itemsComeFromTheModelPane() {
         let cal = Calendar(identifier: .gregorian)
         func at(_ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: d))! }
-        let model = DayPlanModel.make(day: at(11, 2), events: [], reminders: [
-            Reminder(id: "p", title: "P", dueDate: at(10, 30)),
-            Reminder(id: "t", title: "T", dueDate: at(11, 2)),
-            Reminder(id: "f", title: "F", dueDate: at(11, 9)),
-        ], plans: [], today: at(11, 2).addingTimeInterval(36_000))
+        let model = DayPlanModel.make(day: at(11, 2), events: [], reminders: [], plans: [],
+                                      today: at(11, 2).addingTimeInterval(36_000),
+                                      apple: AppleFixtures.snapshot(reminders: [
+                                          AppleFixtures.task("p", "P", due: at(10, 30)),
+                                          AppleFixtures.task("t", "T", due: at(11, 2)),
+                                          AppleFixtures.task("f", "F", due: at(11, 9)),
+                                      ]))
         #expect(TrayPane.past.items(in: model).map(\.title) == ["P"])
         #expect(TrayPane.today.items(in: model).map(\.title) == ["T"])
         #expect(TrayPane.future.items(in: model).map(\.title) == ["F"])

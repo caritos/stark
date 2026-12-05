@@ -11,18 +11,23 @@ struct DayHistoryTests {
     /// "Now" is Wednesday Nov 4 2026, 10:00.
     var today: Date { at(2026, 11, 4, 10) }
 
-    func make(day: Date, events: [Event] = [], reminders: [Reminder], plans: [PlanBlock]) -> DayHistory {
-        DayHistory.make(day: day, events: events, reminders: reminders, plans: plans, today: today, calendar: cal)
+    func make(day: Date, events: [AppleCalendarEvent] = [], reminders: [AppleReminder], plans: [PlanBlock]) -> DayHistory {
+        DayHistory.make(day: day, events: [], reminders: [], plans: plans, today: today,
+                        apple: AppleFixtures.snapshot(events: events, reminders: reminders), calendar: cal)
     }
 
+    /// A block for `apple-<reminder>`.
     func plan(_ id: String, _ reminder: String, occ: Date, start: Date, minutes: Int = 30) -> PlanBlock {
-        PlanBlock(id: id, reminderID: reminder, occurrence: occ, start: start, minutes: minutes)
+        PlanBlock(id: id, reminderID: "apple-\(reminder)", occurrence: occ, start: start, minutes: minutes)
+    }
+    func task(_ id: String, _ title: String, due: Date, done: Bool = false, repeating: Bool = false) -> AppleReminder {
+        AppleFixtures.task(id, title, due: due, done: done, isRecurring: repeating)
     }
 
     @Test func doneAndOpenClassified() {
         let day = at(2026, 11, 2)
-        let a = Reminder(id: "a", title: "Done one", dueDate: at(2026, 11, 2, 9), isCompleted: true, completedDate: at(2026, 11, 2, 9))
-        let b = Reminder(id: "b", title: "Open one", dueDate: at(2026, 11, 2, 9))
+        let a = task("a", "Done one", due: at(2026, 11, 2, 9), done: true)
+        let b = task("b", "Open one", due: at(2026, 11, 2, 9))
         let h = make(day: day, reminders: [a, b], plans: [
             plan("p1", "a", occ: at(2026, 11, 2, 9), start: at(2026, 11, 2, 9)),
             plan("p2", "b", occ: at(2026, 11, 2, 9), start: at(2026, 11, 2, 10)),
@@ -43,8 +48,8 @@ struct DayHistoryTests {
 
     @Test func timedAndAllDayEventsAreListed() {
         let day = at(2026, 11, 2)
-        let kept = Event(id: "k", title: "Dentist", start: at(2026, 11, 2, 13), end: at(2026, 11, 2, 14))
-        let allDay = Event(id: "ad", title: "Fair", start: at(2026, 11, 2), isAllDay: true)
+        let kept = AppleFixtures.event("k", title: "Dentist", start: at(2026, 11, 2, 13), end: at(2026, 11, 2, 14))
+        let allDay = AppleFixtures.event("ad", title: "Fair", start: at(2026, 11, 2), isAllDay: true)
         let h = make(day: day, events: [kept, allDay], reminders: [], plans: [])
         #expect(h.events.map(\.title) == ["Dentist"])
         #expect(h.allDayEvents.map(\.title) == ["Fair"])
@@ -52,10 +57,9 @@ struct DayHistoryTests {
 
     @Test func recurringCompletedCopyMatchesBySeriesAndDay() {
         let day = at(2026, 11, 2)
-        let master = Reminder(id: "daily", title: "Stretch", dueDate: at(2026, 11, 4, 8),
-                              recurrence: RecurrenceRule(frequency: .daily))
-        let copy = Reminder(id: "copy", title: "Stretch", dueDate: at(2026, 11, 2, 8), isCompleted: true,
-                            completedDate: at(2026, 11, 2, 8), seriesID: "daily")
+        // Nov 2 was completed (Apple left a copy due Nov 2); the series is open on Nov 3.
+        let master = task("daily", "Stretch", due: at(2026, 11, 3, 8), repeating: true)
+        let copy = task("copy", "Stretch", due: at(2026, 11, 2, 8), done: true)
         let h = make(day: day, reminders: [master, copy], plans: [
             plan("p1", "daily", occ: at(2026, 11, 2, 8), start: at(2026, 11, 2, 8)),
             plan("p2", "daily", occ: at(2026, 11, 3, 8), start: at(2026, 11, 2, 9)),
@@ -65,9 +69,9 @@ struct DayHistoryTests {
     }
 
     @Test func minutesAndCompletion() {
-        let a = Reminder(id: "a", title: "A", dueDate: at(2026, 11, 2), isCompleted: true, completedDate: at(2026, 11, 2))
-        let b = Reminder(id: "b", title: "B", dueDate: at(2026, 11, 2))
-        let c = Reminder(id: "c", title: "C", dueDate: at(2026, 11, 2))
+        let a = task("a", "A", due: at(2026, 11, 2), done: true)
+        let b = task("b", "B", due: at(2026, 11, 2))
+        let c = task("c", "C", due: at(2026, 11, 2))
         let h = make(day: at(2026, 11, 2), reminders: [a, b, c], plans: [
             plan("p1", "a", occ: at(2026, 11, 2), start: at(2026, 11, 2, 9), minutes: 60),
             plan("p2", "b", occ: at(2026, 11, 2), start: at(2026, 11, 2, 10), minutes: 30),
@@ -79,15 +83,16 @@ struct DayHistoryTests {
     }
 
     @Test func noPlanHasNoPlan() {
-        let h = make(day: at(2026, 11, 2), reminders: [Reminder(id: "a", title: "A", dueDate: at(2026, 11, 2))], plans: [])
+        let h = make(day: at(2026, 11, 2), reminders: [task("a", "A", due: at(2026, 11, 2))], plans: [])
         #expect(!h.stats.hasPlan)
         #expect(h.stats.completion == nil)
         #expect(DayHistory.summaryLine(stats: h.stats, isToday: false) == nil)
     }
 
     @Test func futureDayEmpty() {
-        let a = Reminder(id: "a", title: "A", dueDate: at(2026, 11, 5))
-        let h = make(day: at(2026, 11, 5), events: [Event(id: "e", title: "E", start: at(2026, 11, 5, 9), end: at(2026, 11, 5, 10))],
+        let a = task("a", "A", due: at(2026, 11, 5))
+        let e = AppleFixtures.event("e", title: "E", start: at(2026, 11, 5, 9), end: at(2026, 11, 5, 10))
+        let h = make(day: at(2026, 11, 5), events: [e],
                      reminders: [a], plans: [plan("p", "a", occ: at(2026, 11, 5), start: at(2026, 11, 5, 9))])
         #expect(h.events.isEmpty && h.allDayEvents.isEmpty && h.done.isEmpty && h.open.isEmpty)
         #expect(!h.stats.hasPlan)
@@ -96,17 +101,18 @@ struct DayHistoryTests {
     @Test func weekStatsSumsSundayToSaturday() {
         // Week of Sun Nov 1 - Sat Nov 7; today is Wed Nov 4, so Thu plans are ignored,
         // and Sat Oct 31 belongs to the previous week.
-        let done = Reminder(id: "d", title: "D", dueDate: at(2026, 11, 1), isCompleted: true, completedDate: at(2026, 11, 1))
-        let open = Reminder(id: "o", title: "O", dueDate: at(2026, 11, 3))
-        let future = Reminder(id: "f", title: "F", dueDate: at(2026, 11, 5))
-        let prev = Reminder(id: "p", title: "P", dueDate: at(2026, 10, 31))
+        let done = task("d", "D", due: at(2026, 11, 1), done: true)
+        let open = task("o", "O", due: at(2026, 11, 3))
+        let future = task("f", "F", due: at(2026, 11, 5))
+        let prev = task("p", "P", due: at(2026, 10, 31))
         let plans = [
             plan("1", "d", occ: at(2026, 11, 1), start: at(2026, 11, 1, 9), minutes: 60),
             plan("2", "o", occ: at(2026, 11, 3), start: at(2026, 11, 3, 9), minutes: 30),
             plan("3", "f", occ: at(2026, 11, 5), start: at(2026, 11, 5, 9), minutes: 30),
             plan("4", "p", occ: at(2026, 10, 31), start: at(2026, 10, 31, 9), minutes: 30),
         ]
-        let s = DayHistory.weekStats(containing: at(2026, 11, 3), reminders: [done, open, future, prev], plans: plans, today: today, calendar: cal)
+        let s = DayHistory.weekStats(containing: at(2026, 11, 3), reminders: [], plans: plans, today: today,
+                                     apple: AppleFixtures.snapshot(reminders: [done, open, future, prev]), calendar: cal)
         #expect(s.done == 1)
         #expect(s.open == 1)
         #expect(s.plannedMinutes == 90)

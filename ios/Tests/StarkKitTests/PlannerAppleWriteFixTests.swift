@@ -23,9 +23,10 @@ struct PlannerAppleWriteFixTests {
     var today: Date { at(11, 4, 10) }
 
     func session(movingTo hour: Int?) -> PlanSession {
-        let r = Reminder(id: "r", title: "R", dueDate: at(11, 4, 8))
-        let saved = PlanBlock(id: "B", reminderID: "r", occurrence: at(11, 4, 8), start: at(11, 4, 9), minutes: 30)
-        let model = DayPlanModel.make(day: at(11, 4), events: [], reminders: [r], plans: [saved], today: today)
+        let r = AppleFixtures.task("r", "R", due: at(11, 4, 8))
+        let saved = PlanBlock(id: "B", reminderID: "apple-r", occurrence: at(11, 4, 8), start: at(11, 4, 9), minutes: 30)
+        let model = DayPlanModel.make(day: at(11, 4), events: [], reminders: [], plans: [saved], today: today,
+                                      apple: AppleFixtures.snapshot(reminders: [r]))
         var draft = PlanDraft(model: model, saved: [saved])
         _ = draft.move(id: "B", to: at(11, 4, 14))
         if let hour { _ = draft.move(id: "B", to: at(11, 4, hour)) }
@@ -52,8 +53,8 @@ struct PlannerAppleWriteFixTests {
     func lateNewDayStaysOpen() {
         let written = session(movingTo: nil)
         var live = written
-        let model = DayPlanModel.make(day: at(11, 5), events: [], reminders: [Reminder(id: "x", title: "X", dueDate: at(11, 5))],
-                                      plans: [], today: today)
+        let model = DayPlanModel.make(day: at(11, 5), events: [], reminders: [], plans: [], today: today,
+                                      apple: AppleFixtures.snapshot(reminders: [AppleFixtures.task("x", "X", due: at(11, 5))]))
         var draft = PlanDraft(model: model)
         let placed = draft.place(model.tray[0], at: at(11, 5, 9))
         #expect(placed)

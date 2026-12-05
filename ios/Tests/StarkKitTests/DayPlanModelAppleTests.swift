@@ -21,9 +21,9 @@ struct DayPlanModelAppleTests {
                       isRecurring: repeating)
     }
 
-    func make(reminders: [Reminder] = [], apple: [AppleReminder], sidecar: [PlanBlock] = [],
+    func make(apple: [AppleReminder], sidecar: [PlanBlock] = [],
               elsewhere: [PlanBlock] = [], day: Date? = nil) -> DayPlanModel {
-        DayPlanModel.make(day: day ?? at(2026, 11, 2), events: [], reminders: reminders, plans: [], today: today,
+        DayPlanModel.make(day: day ?? at(2026, 11, 2), events: [], reminders: [], plans: [], today: today,
                           plannedElsewhere: elsewhere, apple: AppleSnapshot(events: [], reminders: apple),
                           sidecarPlans: sidecar)
     }
@@ -32,15 +32,14 @@ struct DayPlanModelAppleTests {
         items.compactMap { if case .reminder(let r) = $0.kind { return r.id } else { return nil } }
     }
 
-    @Test func trayListsOpenAppleRemindersBesideLocalOnes() {
-        let local = Reminder(id: "local", title: "Local task", dueDate: at(2026, 11, 2))
-        let model = make(reminders: [local], apple: [
+    @Test func trayListsOpenAppleReminders() {
+        let model = make(apple: [
             apple("r1", "Buy stamps", due: at(2026, 11, 2)),
             apple("r2", "Old bill", due: at(2026, 10, 28)),
             apple("r3", "Renew card", due: at(2026, 11, 20)),
             apple("r4", "Done already", due: at(2026, 11, 2), done: true),
         ])
-        #expect(ids(model.trayToday) == ["apple-r1", "local"])
+        #expect(ids(model.trayToday) == ["apple-r1"])
         #expect(ids(model.trayPast) == ["apple-r2"])
         #expect(model.trayPast.first?.isOverdue == true)
         #expect(ids(model.trayFuture) == ["apple-r3"])
@@ -70,8 +69,7 @@ struct DayPlanModelAppleTests {
     }
 
     @Test func noDatePaneIsHiddenWithoutUndatedReminders() {
-        let local = Reminder(id: "local", title: "Local", dueDate: at(2026, 11, 2))
-        let model = make(reminders: [local], apple: [apple("r1", "Dated", due: at(2026, 11, 2))])
+        let model = make(apple: [apple("r1", "Dated", due: at(2026, 11, 2))])
         #expect(model.trayNoDate.isEmpty)
         #expect(TrayPane.panes(for: model) == [.past, .today, .future])
         // The always-shown panes are unchanged.
@@ -122,13 +120,5 @@ struct DayPlanModelAppleTests {
                               start: at(2026, 11, 2, 7), minutes: 20)
         let model = make(apple: [apple("r1", "Post letter", due: at(2026, 11, 2), done: true)], sidecar: [block])
         #expect(model.doneBlocks.map(\.title) == ["Post letter"])
-    }
-
-    @Test func emptySnapshotKeepsTheLocalModel() {
-        let local = Reminder(id: "local", title: "Local", dueDate: at(2026, 11, 2))
-        let plain = DayPlanModel.make(day: at(2026, 11, 2), events: [], reminders: [local], plans: [], today: today)
-        let withEmpty = make(reminders: [local], apple: [])
-        #expect(plain.tray == withEmpty.tray)
-        #expect(withEmpty.trayNoDate.isEmpty)
     }
 }

@@ -12,18 +12,31 @@ struct DayPlanModelTests {
     var today: Date { at(2026, 11, 2, 10) }
     var day: Date { at(2026, 11, 3) }
 
+    /// Reminder rows' fixture ids (without the `apple-` prefix).
     func reminderIDs(_ items: [AgendaItem]) -> [String] {
-        items.compactMap { if case .reminder(let r) = $0.kind { return r.id } else { return nil } }
+        items.compactMap { if case .reminder(let r) = $0.kind { return AppleFixtures.bareID(r.id) } else { return nil } }
+    }
+    func task(_ id: String, _ title: String, due: Date, done: Bool = false, repeating: Bool = false) -> AppleReminder {
+        AppleFixtures.task(id, title, due: due, done: done, isRecurring: repeating)
+    }
+    func event(_ id: String, _ title: String, start: Date, end: Date? = nil, isAllDay: Bool = false) -> AppleCalendarEvent {
+        AppleFixtures.event(id, title: title, start: start, end: end, isAllDay: isAllDay)
+    }
+    /// A block for `apple-<reminder>`.
+    func plan(_ id: String, _ reminder: String, occ: Date, start: Date, minutes: Int = 30) -> PlanBlock {
+        PlanBlock(id: id, reminderID: "apple-\(reminder)", occurrence: occ, start: start, minutes: minutes)
     }
 
-    func make(events: [Event] = [], reminders: [Reminder], plans: [PlanBlock] = [], day: Date? = nil) -> DayPlanModel {
-        DayPlanModel.make(day: day ?? self.day, events: events, reminders: reminders, plans: plans, today: today)
+    func make(events: [AppleCalendarEvent] = [], reminders: [AppleReminder], plans: [PlanBlock] = [],
+              day: Date? = nil) -> DayPlanModel {
+        DayPlanModel.make(day: day ?? self.day, events: [], reminders: [], plans: plans, today: today,
+                          apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
 
     @Test func trayHoldsOverdueFutureAndUndatedTimeOneOffs() {
-        let overdue = Reminder(id: "overdue", title: "Call bank", dueDate: at(2026, 10, 30, 9))
-        let later = Reminder(id: "later", title: "Renew passport", dueDate: at(2026, 11, 24, 14))
-        let allDay = Reminder(id: "allday", title: "Groceries", dueDate: at(2026, 11, 3))
+        let overdue = task("overdue", "Call bank", due: at(2026, 10, 30, 9))
+        let later = task("later", "Renew passport", due: at(2026, 11, 24, 14))
+        let allDay = task("allday", "Groceries", due: at(2026, 11, 3))
         let model = make(reminders: [overdue, later, allDay])
         #expect(reminderIDs(model.tray) == ["overdue", "allday", "later"])
         #expect(model.timed.isEmpty)
@@ -33,9 +46,9 @@ struct DayPlanModelTests {
     }
 
     @Test func oneOffsOutsideLoadRangeAreInTrayAndUndatedAreNot() {
-        let ancient = Reminder(id: "ancient", title: "Old", dueDate: at(2026, 3, 1, 9))
-        let farFuture = Reminder(id: "far", title: "Far", dueDate: at(2027, 6, 1))
-        let undated = Reminder(id: "undated", title: "Someday")
+        let ancient = task("ancient", "Old", due: at(2026, 3, 1, 9))
+        let farFuture = task("far", "Far", due: at(2027, 6, 1))
+        let undated = AppleFixtures.task("undated", "Someday", due: nil)
         let model = make(reminders: [ancient, farFuture, undated])
         #expect(reminderIDs(model.tray) == ["ancient", "far"])
         let ancientItem = model.tray.first { reminderIDs([$0]) == ["ancient"] }
@@ -49,13 +62,28 @@ struct DayPlanModelTests {
     @Test func oneOffAtLookbackEdgeAppearsOnce() {
         // 90 days before today is inside the agenda's overdue lookback but just outside the
         // load range around tomorrow: it must not be listed twice.
-        let edge = Reminder(id: "edge", title: "Edge", dueDate: at(2026, 8, 4, 9))
+        let edge = task("edge", "Edge", due: at(2026, 8, 4, 9))
         let model = make(reminders: [edge])
         #expect(reminderIDs(model.tray) == ["edge"])
     }
 
+    @Test func farOutOfRangeAppleReminderReachesTray() {
+        // Planning a day a year ahead: a reminder due next week is before that day's load range
+        // and not overdue; one long overdue and one further ahead are outside it too.
+        let farDay = at(2027, 11, 3)
+        let soon = task("soon", "Soon", due: at(2026, 11, 9))
+        let ancient = task("ancient", "Ancient", due: at(2025, 1, 5, 9))
+        let further = task("further", "Further", due: at(2028, 6, 1))
+        let model = make(reminders: [further, soon, ancient], day: farDay)
+        #expect(reminderIDs(model.trayPast) == ["soon", "ancient"])
+        #expect(reminderIDs(model.trayFuture) == ["further"])
+        #expect(model.tray.first { reminderIDs([$0]) == ["soon"] }?.isOverdue == false)
+        #expect(model.tray.first { reminderIDs([$0]) == ["ancient"] }?.isOverdue == true)
+        #expect(model.tray.allSatisfy { $0.appleSource != nil })
+    }
+
     @Test func timedTaskDueThatDayIsOnTimelineNotTray() {
-        let timed = Reminder(id: "timed", title: "Dentist prep", dueDate: at(2026, 11, 3, 15))
+        let timed = task("timed", "Dentist prep", due: at(2026, 11, 3, 15))
         let model = make(reminders: [timed])
         #expect(reminderIDs(model.timed) == ["timed"])
         #expect(model.timed.first?.displayDate == at(2026, 11, 3, 15))
@@ -63,9 +91,8 @@ struct DayPlanModelTests {
     }
 
     @Test func recurringMissIsInTrayOnce() {
-        // Daily at 08:00 from Oct 30: misses Oct 30, Oct 31 and Nov 1 (today's 10:00 is not a miss).
-        let daily = Reminder(id: "daily", title: "Stretch", dueDate: at(2026, 10, 30, 8),
-                             recurrence: RecurrenceRule(frequency: .daily))
+        // A daily reminder last open on Oct 30 at 08:00 (Apple keeps one open occurrence).
+        let daily = task("daily", "Stretch", due: at(2026, 10, 30, 8), repeating: true)
         let model = make(reminders: [daily])
         #expect(reminderIDs(model.tray) == ["daily"])
         #expect(model.tray.first?.isOverdue == true)
@@ -75,8 +102,7 @@ struct DayPlanModelTests {
     }
 
     @Test func recurringTimedOccurrenceDueThatDayIsTimed() {
-        let weekly = Reminder(id: "weekly", title: "Trash", dueDate: at(2026, 11, 3, 7, 30),
-                              recurrence: RecurrenceRule(frequency: .weekly))
+        let weekly = task("weekly", "Trash", due: at(2026, 11, 3, 7, 30), repeating: true)
         let model = make(reminders: [weekly])
         #expect(reminderIDs(model.timed) == ["weekly"])
         #expect(model.timed.first?.occurrence == at(2026, 11, 3, 7, 30))
@@ -84,19 +110,18 @@ struct DayPlanModelTests {
     }
 
     @Test func recurringDateOnlyOccurrenceDueThatDayIsInTray() {
-        let weekly = Reminder(id: "weekly", title: "Water plants", dueDate: at(2026, 11, 3),
-                              recurrence: RecurrenceRule(frequency: .weekly))
+        let weekly = task("weekly", "Water plants", due: at(2026, 11, 3), repeating: true)
         let model = make(reminders: [weekly])
         #expect(reminderIDs(model.tray) == ["weekly"])
         #expect(model.timed.isEmpty)
     }
 
     @Test func plannedTaskLeavesTray() {
-        let overdue = Reminder(id: "overdue", title: "Call bank", dueDate: at(2026, 10, 30, 9))
-        let timed = Reminder(id: "timed", title: "Dentist prep", dueDate: at(2026, 11, 3, 15))
-        let other = Reminder(id: "other", title: "Groceries", dueDate: at(2026, 11, 3))
-        let p1 = PlanBlock(id: "p1", reminderID: "overdue", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9), minutes: 30)
-        let p2 = PlanBlock(id: "p2", reminderID: "timed", occurrence: at(2026, 11, 3, 15), start: at(2026, 11, 3, 11), minutes: 45)
+        let overdue = task("overdue", "Call bank", due: at(2026, 10, 30, 9))
+        let timed = task("timed", "Dentist prep", due: at(2026, 11, 3, 15))
+        let other = task("other", "Groceries", due: at(2026, 11, 3))
+        let p1 = plan("p1", "overdue", occ: at(2026, 10, 30, 9), start: at(2026, 11, 3, 9))
+        let p2 = plan("p2", "timed", occ: at(2026, 11, 3, 15), start: at(2026, 11, 3, 11), minutes: 45)
         let model = make(reminders: [overdue, timed, other], plans: [p1, p2])
         #expect(reminderIDs(model.tray) == ["other"])
         #expect(model.timed.isEmpty)
@@ -104,35 +129,29 @@ struct DayPlanModelTests {
     }
 
     @Test func planOnAnotherDayIsNotABlock() {
-        let task = Reminder(id: "t", title: "Task", dueDate: at(2026, 11, 3))
-        let elsewhere = PlanBlock(id: "p", reminderID: "t", occurrence: at(2026, 11, 3), start: at(2026, 11, 4, 9), minutes: 30)
-        let model = make(reminders: [task], plans: [elsewhere])
+        let t = task("t", "Task", due: at(2026, 11, 3))
+        let elsewhere = plan("p", "t", occ: at(2026, 11, 3), start: at(2026, 11, 4, 9))
+        let model = make(reminders: [t], plans: [elsewhere])
         #expect(model.blocks.isEmpty)
         #expect(reminderIDs(model.tray) == ["t"])
     }
 
     @Test func completedTaskNeverShown() {
-        let doneThatDay = Reminder(id: "d1", title: "Done", dueDate: at(2026, 11, 3, 9), isCompleted: true,
-                                   completedDate: at(2026, 11, 3, 9))
-        let doneLongAgo = Reminder(id: "d2", title: "Ancient done", dueDate: at(2026, 1, 5), isCompleted: true,
-                                   completedDate: at(2026, 1, 5))
-        let doneFuture = Reminder(id: "d3", title: "Done early", dueDate: at(2027, 2, 1), isCompleted: true,
-                                  completedDate: at(2027, 2, 1))
+        let doneThatDay = task("d1", "Done", due: at(2026, 11, 3, 9), done: true)
+        let doneLongAgo = task("d2", "Ancient done", due: at(2026, 1, 5), done: true)
+        let doneFuture = task("d3", "Done early", due: at(2027, 2, 1), done: true)
         let model = make(reminders: [doneThatDay, doneLongAgo, doneFuture])
         #expect(model.tray.isEmpty)
         #expect(model.timed.isEmpty)
     }
 
     @Test func orphanPlanIgnored() {
-        // The carried miss (Oct 30) was completed: the store exdated every miss and today's own
-        // occurrence and appended a completed copy, so the series' open item is now Nov 3.
-        let daily = Reminder(id: "daily", title: "Stretch", dueDate: at(2026, 10, 30, 8),
-                             recurrence: RecurrenceRule(frequency: .daily),
-                             exceptionDates: [at(2026, 10, 30, 8), at(2026, 10, 31, 8), at(2026, 11, 1, 8), at(2026, 11, 2, 8)])
-        let copy = Reminder(id: "copy", title: "Stretch", dueDate: at(2026, 10, 30, 8), isCompleted: true,
-                            completedDate: at(2026, 10, 30, 8), seriesID: "daily")
-        let cleared = PlanBlock(id: "cleared", reminderID: "daily", occurrence: at(2026, 10, 30, 8), start: at(2026, 11, 3, 9), minutes: 30)
-        let gone = PlanBlock(id: "gone", reminderID: "deleted", occurrence: at(2026, 11, 3), start: at(2026, 11, 3, 10), minutes: 30)
+        // The Oct 30 occurrence was completed: Apple left a completed copy (new id, old due
+        // date) and moved the series on to its next open occurrence, tomorrow 08:00.
+        let daily = task("daily", "Stretch", due: at(2026, 11, 3, 8), repeating: true)
+        let copy = task("copy", "Stretch", due: at(2026, 10, 30, 8), done: true)
+        let cleared = plan("cleared", "daily", occ: at(2026, 10, 30, 8), start: at(2026, 11, 3, 9))
+        let gone = plan("gone", "deleted", occ: at(2026, 11, 3), start: at(2026, 11, 3, 10))
         let model = make(reminders: [daily, copy], plans: [cleared, gone])
         #expect(model.blocks.isEmpty)
         // With no block, tomorrow's own 08:00 occurrence is back on the timeline.
@@ -142,42 +161,39 @@ struct DayPlanModelTests {
 
     @Test func lapsedPlanIgnored() {
         let yesterday = at(2026, 11, 1)
-        let task = Reminder(id: "t", title: "Task", dueDate: at(2026, 10, 30, 9))
-        let timed = Reminder(id: "timed", title: "Timed", dueDate: at(2026, 11, 1, 15))
-        let plan = PlanBlock(id: "p", reminderID: "t", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 1, 9), minutes: 30)
-        let model = make(reminders: [task, timed], plans: [plan], day: yesterday)
+        let t = task("t", "Task", due: at(2026, 10, 30, 9))
+        let timed = task("timed", "Timed", due: at(2026, 11, 1, 15))
+        let p = plan("p", "t", occ: at(2026, 10, 30, 9), start: at(2026, 11, 1, 9))
+        let model = make(reminders: [t, timed], plans: [p], day: yesterday)
         #expect(model.blocks.isEmpty)
         #expect(model.tray.isEmpty)
         #expect(model.timed.isEmpty)
     }
 
     @Test func todayIsPlannable() {
-        let task = Reminder(id: "t", title: "Task", dueDate: at(2026, 10, 30, 9))
-        let plan = PlanBlock(id: "p", reminderID: "t", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 2, 14), minutes: 30)
-        let model = make(reminders: [task], plans: [plan], day: at(2026, 11, 2))
+        let t = task("t", "Task", due: at(2026, 10, 30, 9))
+        let p = plan("p", "t", occ: at(2026, 10, 30, 9), start: at(2026, 11, 2, 14))
+        let model = make(reminders: [t], plans: [p], day: at(2026, 11, 2))
         #expect(model.blocks.map(\.id) == ["p"])
         #expect(model.tray.isEmpty)
     }
 
+    func eventIDs(_ items: [AgendaItem]) -> [String] {
+        items.compactMap { if case .event(let e) = $0.kind { return AppleFixtures.bareID(e.id) } else { return nil } }
+    }
+
     @Test func eventsSplitByAllDay() {
-        let meeting = Event(id: "meeting", title: "Standup", start: at(2026, 11, 3, 9), end: at(2026, 11, 3, 9, 30))
-        let holiday = Event(id: "holiday", title: "Holiday", start: at(2026, 11, 3), isAllDay: true)
-        let otherDay = Event(id: "other", title: "Other", start: at(2026, 11, 4, 9))
+        let meeting = event("meeting", "Standup", start: at(2026, 11, 3, 9), end: at(2026, 11, 3, 9, 30))
+        let holiday = event("holiday", "Holiday", start: at(2026, 11, 3), isAllDay: true)
+        let otherDay = event("other", "Other", start: at(2026, 11, 4, 9))
         let model = make(events: [meeting, holiday, otherDay], reminders: [])
-        func ids(_ items: [AgendaItem]) -> [String] {
-            items.compactMap { if case .event(let e) = $0.kind { return e.id } else { return nil } }
-        }
-        #expect(ids(model.events) == ["meeting"])
-        #expect(ids(model.allDayEvents) == ["holiday"])
+        #expect(eventIDs(model.events) == ["meeting"])
+        #expect(eventIDs(model.allDayEvents) == ["holiday"])
         #expect(model.day == day)
     }
 
-    func eventIDs(_ items: [AgendaItem]) -> [String] {
-        items.compactMap { if case .event(let e) = $0.kind { return e.id } else { return nil } }
-    }
-
     @Test func timedMultiDayEventIsInBannerOnEveryDay() {
-        let trip = Event(id: "trip", title: "Conference", start: at(2026, 11, 2, 9), end: at(2026, 11, 5, 17))
+        let trip = event("trip", "Conference", start: at(2026, 11, 2, 9), end: at(2026, 11, 5, 17))
         for d in [at(2026, 11, 2), at(2026, 11, 3), at(2026, 11, 5)] {
             let model = make(events: [trip], reminders: [], day: d)
             #expect(eventIDs(model.allDayEvents) == ["trip"])
@@ -186,7 +202,7 @@ struct DayPlanModelTests {
     }
 
     @Test func overnightEventIsInBannerOnBothDays() {
-        let party = Event(id: "party", title: "Party", start: at(2026, 11, 2, 22), end: at(2026, 11, 3, 1))
+        let party = event("party", "Party", start: at(2026, 11, 2, 22), end: at(2026, 11, 3, 1))
         for d in [at(2026, 11, 2), at(2026, 11, 3)] {
             let model = make(events: [party], reminders: [], day: d)
             #expect(eventIDs(model.allDayEvents) == ["party"])
@@ -194,8 +210,20 @@ struct DayPlanModelTests {
         }
     }
 
+    @Test func dailyOvernightSeriesIsOneBannerPerDay() {
+        // A daily 22:00-02:00 series: EventKit gives each occurrence, all with the series' id.
+        let nights = (1...4).map { d in
+            event("night", "Night shift", start: at(2026, 11, d, 22), end: at(2026, 11, d + 1, 2))
+        }
+        for d in [at(2026, 11, 2), at(2026, 11, 3)] {
+            let model = make(events: nights, reminders: [], day: d)
+            #expect(eventIDs(model.allDayEvents) == ["night"])
+            #expect(model.events.isEmpty)
+        }
+    }
+
     @Test func eventEndingAtNextMidnightIsSingleDay() {
-        let late = Event(id: "late", title: "Late show", start: at(2026, 11, 3, 22), end: at(2026, 11, 4))
+        let late = event("late", "Late show", start: at(2026, 11, 3, 22), end: at(2026, 11, 4))
         let model = make(events: [late], reminders: [], day: at(2026, 11, 3))
         #expect(eventIDs(model.events) == ["late"])
         #expect(model.events.first?.occurrence == at(2026, 11, 3, 22))
@@ -207,29 +235,31 @@ struct DayPlanModelTests {
     }
 
     @Test func dailyEventEndingAtMidnightIsListedOncePerDay() {
-        let nightly = Event(id: "nightly", title: "Wind down", start: at(2026, 11, 1, 22), end: at(2026, 11, 2),
-                            recurrence: RecurrenceRule(frequency: .daily))
-        let model = make(events: [nightly], reminders: [], day: at(2026, 11, 3))
+        // A daily 22:00-24:00 series: EventKit gives each occurrence, all with the series' id.
+        let nightly = (1...4).map { d in
+            event("nightly", "Wind down", start: at(2026, 11, d, 22), end: at(2026, 11, d + 1))
+        }
+        let model = make(events: nightly, reminders: [], day: at(2026, 11, 3))
         #expect(eventIDs(model.events) == ["nightly"])
         #expect(model.allDayEvents.isEmpty)
     }
 
     @Test func singleDayTimedEventIsOnTimeline() {
-        let lunch = Event(id: "lunch", title: "Lunch", start: at(2026, 11, 3, 12), end: at(2026, 11, 3, 13))
+        let lunch = event("lunch", "Lunch", start: at(2026, 11, 3, 12), end: at(2026, 11, 3, 13))
         let model = make(events: [lunch], reminders: [], day: at(2026, 11, 3))
         #expect(eventIDs(model.events) == ["lunch"])
         #expect(model.allDayEvents.isEmpty)
     }
 
     @Test func trayAndTimedAreOrdered() {
-        let older = Reminder(id: "older", title: "A", dueDate: at(2026, 10, 20, 9))
-        let newer = Reminder(id: "newer", title: "B", dueDate: at(2026, 10, 30, 9))
-        let ancient = Reminder(id: "ancient", title: "C", dueDate: at(2026, 3, 1))
-        let soon = Reminder(id: "soon", title: "D", dueDate: at(2026, 11, 3))
-        let later = Reminder(id: "later", title: "E", dueDate: at(2026, 11, 24, 14))
-        let far = Reminder(id: "far", title: "F", dueDate: at(2027, 6, 1))
-        let afternoon = Reminder(id: "pm", title: "G", dueDate: at(2026, 11, 3, 15))
-        let morning = Reminder(id: "am", title: "H", dueDate: at(2026, 11, 3, 8))
+        let older = task("older", "A", due: at(2026, 10, 20, 9))
+        let newer = task("newer", "B", due: at(2026, 10, 30, 9))
+        let ancient = task("ancient", "C", due: at(2026, 3, 1))
+        let soon = task("soon", "D", due: at(2026, 11, 3))
+        let later = task("later", "E", due: at(2026, 11, 24, 14))
+        let far = task("far", "F", due: at(2027, 6, 1))
+        let afternoon = task("pm", "G", due: at(2026, 11, 3, 15))
+        let morning = task("am", "H", due: at(2026, 11, 3, 8))
         let model = make(reminders: [far, later, soon, newer, ancient, older, afternoon, morning])
         #expect(reminderIDs(model.tray) == ["ancient", "older", "newer", "soon", "later", "far"])
         #expect(reminderIDs(model.timed) == ["am", "pm"])
@@ -238,16 +268,16 @@ struct DayPlanModelTests {
     // MARK: Tray panes (PAST | TODAY | FUTURE)
 
     @Test func panesWhenPlanningTomorrow() {
-        let dueToday = Reminder(id: "dueToday", title: "Pay rent", dueDate: at(2026, 11, 2))
-        let recent = Reminder(id: "recent", title: "Call bank", dueDate: at(2026, 10, 30, 9))
-        let older = Reminder(id: "older", title: "Return book", dueDate: at(2026, 10, 20, 9))
-        let ancient = Reminder(id: "ancient", title: "Old", dueDate: at(2026, 3, 1))
-        let water = Reminder(id: "water", title: "Water plants", dueDate: at(2026, 11, 3))
-        let groceries = Reminder(id: "groceries", title: "Groceries", dueDate: at(2026, 11, 3))
-        let timed = Reminder(id: "timed", title: "Dentist prep", dueDate: at(2026, 11, 3, 15))
-        let later = Reminder(id: "later", title: "Renew passport", dueDate: at(2026, 11, 24, 14))
-        let soon = Reminder(id: "soon", title: "Book flights", dueDate: at(2026, 11, 4))
-        let far = Reminder(id: "far", title: "Far", dueDate: at(2027, 6, 1))
+        let dueToday = task("dueToday", "Pay rent", due: at(2026, 11, 2))
+        let recent = task("recent", "Call bank", due: at(2026, 10, 30, 9))
+        let older = task("older", "Return book", due: at(2026, 10, 20, 9))
+        let ancient = task("ancient", "Old", due: at(2026, 3, 1))
+        let water = task("water", "Water plants", due: at(2026, 11, 3))
+        let groceries = task("groceries", "Groceries", due: at(2026, 11, 3))
+        let timed = task("timed", "Dentist prep", due: at(2026, 11, 3, 15))
+        let later = task("later", "Renew passport", due: at(2026, 11, 24, 14))
+        let soon = task("soon", "Book flights", due: at(2026, 11, 4))
+        let far = task("far", "Far", due: at(2027, 6, 1))
         let model = make(reminders: [far, later, soon, timed, groceries, water, ancient, older, recent, dueToday])
         // A task due today is before the planned day (tomorrow): PAST, newest first.
         #expect(reminderIDs(model.trayPast) == ["dueToday", "recent", "older", "ancient"])
@@ -261,9 +291,9 @@ struct DayPlanModelTests {
     }
 
     @Test func panesWhenPlanningToday() {
-        let dueToday = Reminder(id: "dueToday", title: "Pay rent", dueDate: at(2026, 11, 2))
-        let recent = Reminder(id: "recent", title: "Call bank", dueDate: at(2026, 10, 30, 9))
-        let tomorrow = Reminder(id: "tomorrow", title: "Groceries", dueDate: at(2026, 11, 3))
+        let dueToday = task("dueToday", "Pay rent", due: at(2026, 11, 2))
+        let recent = task("recent", "Call bank", due: at(2026, 10, 30, 9))
+        let tomorrow = task("tomorrow", "Groceries", due: at(2026, 11, 3))
         let model = make(reminders: [tomorrow, recent, dueToday], day: at(2026, 11, 2))
         #expect(reminderIDs(model.trayPast) == ["recent"])
         #expect(reminderIDs(model.trayToday) == ["dueToday"])
@@ -273,17 +303,16 @@ struct DayPlanModelTests {
     @Test func todayPaneOrdersByTimeThenTitle() {
         // Tasks due on the day at a set time are on the timeline, so TODAY's are date-only and
         // their equal occurrence falls back to the title.
-        let a = Reminder(id: "a", title: "Zebra", dueDate: at(2026, 11, 2))
-        let b = Reminder(id: "b", title: "Apple", dueDate: at(2026, 11, 2))
+        let a = task("a", "Zebra", due: at(2026, 11, 2))
+        let b = task("b", "Apple", due: at(2026, 11, 2))
         let model = make(reminders: [a, b], day: at(2026, 11, 2))
         #expect(reminderIDs(model.trayToday) == ["b", "a"])
     }
 
     @Test func overduePinnedRowUsesItsMissedOccurrence() {
-        // Daily from Oct 30 08:00: the open row carries the Oct 30 miss, pinned to today's
-        // section. Planning today, it is PAST (missed date), not TODAY (pinned display date).
-        let daily = Reminder(id: "daily", title: "Stretch", dueDate: at(2026, 10, 30, 8),
-                             recurrence: RecurrenceRule(frequency: .daily))
+        // A daily reminder open since Oct 30 08:00, pinned to today's section. Planning today,
+        // it is PAST (missed date), not TODAY (pinned display date).
+        let daily = task("daily", "Stretch", due: at(2026, 10, 30, 8), repeating: true)
         let model = make(reminders: [daily], day: at(2026, 11, 2))
         #expect(reminderIDs(model.trayPast) == ["daily"])
         #expect(model.trayPast.first?.occurrence == at(2026, 10, 30, 8))
@@ -294,12 +323,12 @@ struct DayPlanModelTests {
     @Test func emptyPanes() {
         let none = make(reminders: [])
         #expect(none.trayPast.isEmpty && none.trayToday.isEmpty && none.trayFuture.isEmpty && none.tray.isEmpty)
-        let onlyFuture = make(reminders: [Reminder(id: "f", title: "F", dueDate: at(2026, 11, 20))])
+        let onlyFuture = make(reminders: [task("f", "F", due: at(2026, 11, 20))])
         #expect(onlyFuture.trayPast.isEmpty)
         #expect(onlyFuture.trayToday.isEmpty)
         #expect(reminderIDs(onlyFuture.trayFuture) == ["f"])
         // A lapsed day has no tray at all.
-        let lapsed = make(reminders: [Reminder(id: "o", title: "O", dueDate: at(2026, 10, 1))], day: at(2026, 11, 1))
+        let lapsed = make(reminders: [task("o", "O", due: at(2026, 10, 1))], day: at(2026, 11, 1))
         #expect(lapsed.trayPast.isEmpty && lapsed.trayToday.isEmpty && lapsed.trayFuture.isEmpty)
     }
 
@@ -308,21 +337,17 @@ struct DayPlanModelTests {
     @Test func completedPlannedTasksAreDoneBlocks() {
         let planToday = at(2026, 11, 2)
         // A one-off completed in place.
-        let oneOff = Reminder(id: "oneOff", title: "Write report", dueDate: at(2026, 11, 2, 9), isCompleted: true,
-                              completedDate: at(2026, 11, 2, 9))
-        // A recurring occurrence: the master is exdated and a completed copy carries seriesID.
-        let daily = Reminder(id: "daily", title: "Stretch", dueDate: at(2026, 10, 30, 8),
-                             recurrence: RecurrenceRule(frequency: .daily),
-                             exceptionDates: [at(2026, 10, 30, 8), at(2026, 10, 31, 8), at(2026, 11, 1, 8), at(2026, 11, 2, 8)])
-        let copy = Reminder(id: "copy", title: "Stretch", dueDate: at(2026, 11, 2, 8), isCompleted: true,
-                            completedDate: at(2026, 11, 2, 8), seriesID: "daily")
+        let oneOff = task("oneOff", "Write report", due: at(2026, 11, 2, 9), done: true)
+        // A repeating reminder: today's occurrence was completed, so Apple left a completed copy
+        // due today and moved the series on to tomorrow.
+        let daily = task("daily", "Stretch", due: at(2026, 11, 3, 8), repeating: true)
+        let copy = task("copy", "Stretch", due: at(2026, 11, 2, 8), done: true)
         // An earlier completed copy of the same series must not match today's plan twice.
-        let oldCopy = Reminder(id: "oldCopy", title: "Stretch", dueDate: at(2026, 10, 31, 8), isCompleted: true,
-                               completedDate: at(2026, 10, 31, 8), seriesID: "daily")
-        let open = Reminder(id: "open", title: "Open", dueDate: at(2026, 10, 30, 9))
-        let pOneOff = PlanBlock(id: "pOneOff", reminderID: "oneOff", occurrence: at(2026, 11, 2, 9), start: at(2026, 11, 2, 13), minutes: 30)
-        let pDaily = PlanBlock(id: "pDaily", reminderID: "daily", occurrence: at(2026, 11, 2, 8), start: at(2026, 11, 2, 9), minutes: 45)
-        let pOpen = PlanBlock(id: "pOpen", reminderID: "open", occurrence: at(2026, 10, 30, 9), start: at(2026, 11, 2, 11), minutes: 30)
+        let oldCopy = task("oldCopy", "Stretch", due: at(2026, 10, 31, 8), done: true)
+        let open = task("open", "Open", due: at(2026, 10, 30, 9))
+        let pOneOff = plan("pOneOff", "oneOff", occ: at(2026, 11, 2, 9), start: at(2026, 11, 2, 13))
+        let pDaily = plan("pDaily", "daily", occ: at(2026, 11, 2, 8), start: at(2026, 11, 2, 9), minutes: 45)
+        let pOpen = plan("pOpen", "open", occ: at(2026, 10, 30, 9), start: at(2026, 11, 2, 11))
         let model = make(reminders: [oneOff, daily, copy, oldCopy, open], plans: [pOneOff, pDaily, pOpen, pDaily], day: planToday)
         #expect(model.doneBlocks.map(\.block.id) == ["pDaily", "pOneOff"])
         #expect(model.doneBlocks.map(\.title) == ["Stretch", "Write report"])
@@ -332,26 +357,26 @@ struct DayPlanModelTests {
 
     @Test func notDoneBlocks() {
         let planToday = at(2026, 11, 2)
-        let done = Reminder(id: "done", title: "Done", dueDate: at(2026, 11, 2), isCompleted: true, completedDate: at(2026, 11, 2))
-        let unplanned = Reminder(id: "unplanned", title: "No plan", dueDate: at(2026, 11, 2), isCompleted: true,
-                                 completedDate: at(2026, 11, 2))
+        let done = task("done", "Done", due: at(2026, 11, 2), done: true)
+        let unplanned = task("unplanned", "No plan", due: at(2026, 11, 2), done: true)
         // A plan for the same task on another day is not a done block of this day.
-        let otherDay = PlanBlock(id: "otherDay", reminderID: "done", occurrence: at(2026, 11, 2), start: at(2026, 11, 3, 9), minutes: 30)
+        let otherDay = plan("otherDay", "done", occ: at(2026, 11, 2), start: at(2026, 11, 3, 9))
         // A plan whose task was deleted.
-        let orphan = PlanBlock(id: "orphan", reminderID: "deleted", occurrence: at(2026, 11, 2), start: at(2026, 11, 2, 9), minutes: 30)
-        // A series plan whose completed copy is for a different occurrence day.
-        let copy = Reminder(id: "copy", title: "Stretch", dueDate: at(2026, 11, 1, 8), isCompleted: true,
-                            completedDate: at(2026, 11, 1, 8), seriesID: "series")
-        let seriesPlan = PlanBlock(id: "seriesPlan", reminderID: "series", occurrence: at(2026, 11, 2, 8), start: at(2026, 11, 2, 10), minutes: 30)
-        let model = make(reminders: [done, unplanned, copy], plans: [otherDay, orphan, seriesPlan], day: planToday)
+        let orphan = plan("orphan", "deleted", occ: at(2026, 11, 2), start: at(2026, 11, 2, 9))
+        // A series plan whose completed copy is for a different occurrence day (the series is
+        // still open on the plan's day).
+        let series = task("series", "Stretch", due: at(2026, 11, 2, 8), repeating: true)
+        let copy = task("copy", "Stretch", due: at(2026, 11, 1, 8), done: true)
+        let seriesPlan = plan("seriesPlan", "series", occ: at(2026, 11, 2, 8), start: at(2026, 11, 2, 10))
+        let model = make(reminders: [done, unplanned, series, copy], plans: [otherDay, orphan, seriesPlan], day: planToday)
         #expect(model.doneBlocks.isEmpty)
         #expect(model.doneCount == 0)
     }
 
     @Test func lapsedDayHasNoDoneBlocks() {
-        let done = Reminder(id: "done", title: "Done", dueDate: at(2026, 11, 1), isCompleted: true, completedDate: at(2026, 11, 1))
-        let plan = PlanBlock(id: "p", reminderID: "done", occurrence: at(2026, 11, 1), start: at(2026, 11, 1, 9), minutes: 30)
-        #expect(make(reminders: [done], plans: [plan], day: at(2026, 11, 1)).doneBlocks.isEmpty)
+        let done = task("done", "Done", due: at(2026, 11, 1), done: true)
+        let p = plan("p", "done", occ: at(2026, 11, 1), start: at(2026, 11, 1, 9))
+        #expect(make(reminders: [done], plans: [p], day: at(2026, 11, 1)).doneBlocks.isEmpty)
     }
 
     @Test func summaryText() {
