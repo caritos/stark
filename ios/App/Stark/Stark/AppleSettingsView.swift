@@ -60,7 +60,7 @@ struct AppleSettingsView: View {
                 .listRowBackground(Colors.card)
             }
 
-            if AppleSettings.showsCalendars(isEnabled: overlay.isEnabled, access: overlay.access) {
+            if AppleSettings.showsCalendars(access: overlay.access) {
                 ForEach(AppleSettings.groupedByAccount(overlay.calendars)) { group in
                     Section {
                         ForEach(group.calendars) { calendar in

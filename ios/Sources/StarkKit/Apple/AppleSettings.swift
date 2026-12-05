@@ -66,9 +66,9 @@ public enum AppleSettings {
         id == calendarID || id == listID
     }
 
-    /// The per-calendar toggles, only when the overlay is on and can read.
-    public static func showsCalendars(isEnabled: Bool, access: AppleAccess) -> Bool {
-        isEnabled && access == .granted
+    /// The per-calendar toggles, only when Stark can read.
+    public static func showsCalendars(access: AppleAccess) -> Bool {
+        access == .granted
     }
 
     private static func calendarOrder(_ lhs: AppleCalendarInfo, _ rhs: AppleCalendarInfo) -> Bool {

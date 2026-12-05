@@ -33,6 +33,14 @@ private final class ManualScheduler {
     }
 }
 
+/// Waits for every commit already started: a commit runs in a main-actor task enqueued by the
+/// timer or `flush()`, and one enqueued here runs after it. With a commit that never suspends,
+/// that task (commit and bookkeeping) has then finished. No sleeps, no counted yields.
+@MainActor
+private func drain() async {
+    await Task { @MainActor in }.value
+}
+
 @Suite("PendingCompletions")
 struct PendingCompletionsTests {
     /// Records every commit and hands back the completions under test.
@@ -40,9 +48,9 @@ struct PendingCompletionsTests {
     private func make(delay: TimeInterval? = nil) -> (PendingCompletions, ManualScheduler, Recorder) {
         let scheduler = ManualScheduler()
         let recorder = Recorder()
-        let commit: @MainActor (String, Date) -> Void = { recorder.commits.append(Commit(id: $0, occurrence: $1)) }
-        let pending = delay.map { PendingCompletions(delay: $0, schedule: scheduler.schedule, commit: commit) }
-            ?? PendingCompletions(schedule: scheduler.schedule, commit: commit)
+        let commit: @MainActor (String, Date) async -> Void = { recorder.commits.append(Commit(id: $0, occurrence: $1)) }
+        let pending = delay.map { PendingCompletions(delay: $0, schedule: scheduler.schedule, asyncCommit: commit) }
+            ?? PendingCompletions(schedule: scheduler.schedule, asyncCommit: commit)
         return (pending, scheduler, recorder)
     }
 
@@ -80,11 +88,12 @@ struct PendingCompletionsTests {
 
     @Test("firing the timer commits exactly once with the right reminder and occurrence, and clears pending")
     @MainActor
-    func firingCommitsOnce() {
+    func firingCommitsOnce() async {
         let (pending, scheduler, recorder) = make()
         pending.toggle(key: "k", reminderID: "rem-1", occurrence: day1)
 
         scheduler.fire(0)
+        await drain()
 
         #expect(recorder.commits == [Commit(id: "rem-1", occurrence: day1)])
         #expect(!pending.isPending("k"))
@@ -92,12 +101,13 @@ struct PendingCompletionsTests {
 
         // The same timer firing again (a scheduler quirk) must not double-commit.
         scheduler.fire(0)
+        await drain()
         #expect(recorder.commits.count == 1)
     }
 
     @Test("toggling again inside the window cancels: nothing is committed, even if the cancelled timer is triggered")
     @MainActor
-    func secondToggleCancels() {
+    func secondToggleCancels() async {
         let (pending, scheduler, recorder) = make()
         pending.toggle(key: "k", reminderID: "r", occurrence: day1)
 
@@ -106,18 +116,20 @@ struct PendingCompletionsTests {
         #expect(!pending.isPending("k"))
         #expect(scheduler.timers[0].isCancelled)
         scheduler.fire(0)
+        await drain()
         #expect(recorder.commits.isEmpty)
         #expect(!pending.isPending("k"))
     }
 
     @Test("flush commits everything pending immediately, clears it, and later timers do not double-commit")
     @MainActor
-    func flushCommitsAllNow() {
+    func flushCommitsAllNow() async {
         let (pending, scheduler, recorder) = make()
         pending.toggle(key: "a", reminderID: "rem-a", occurrence: day1)
         pending.toggle(key: "b", reminderID: "rem-b", occurrence: day2)
 
         pending.flush()
+        await drain()
 
         #expect(recorder.commits == [Commit(id: "rem-a", occurrence: day1), Commit(id: "rem-b", occurrence: day2)])
         #expect(pending.pendingKeys.isEmpty)
@@ -125,34 +137,37 @@ struct PendingCompletionsTests {
         #expect(allCancelled)
 
         scheduler.fireAll()
+        await drain()
         #expect(recorder.commits.count == 2)
     }
 
     @Test("flush with nothing pending does nothing")
     @MainActor
-    func flushWhenIdle() {
+    func flushWhenIdle() async {
         let (pending, _, recorder) = make()
         pending.flush()
+        await drain()
         #expect(recorder.commits.isEmpty)
         #expect(pending.pendingKeys.isEmpty)
     }
 
     @Test("flush leaves cancelled completions alone")
     @MainActor
-    func flushIgnoresCancelled() {
+    func flushIgnoresCancelled() async {
         let (pending, _, recorder) = make()
         pending.toggle(key: "a", reminderID: "rem-a", occurrence: day1)
         pending.toggle(key: "a", reminderID: "rem-a", occurrence: day1) // cancel
         pending.toggle(key: "b", reminderID: "rem-b", occurrence: day2)
 
         pending.flush()
+        await drain()
 
         #expect(recorder.commits == [Commit(id: "rem-b", occurrence: day2)])
     }
 
     @Test("two different keys are independent")
     @MainActor
-    func keysAreIndependent() {
+    func keysAreIndependent() async {
         let (pending, scheduler, recorder) = make()
         pending.toggle(key: "a", reminderID: "rem-a", occurrence: day1)
         pending.toggle(key: "b", reminderID: "rem-b", occurrence: day2)
@@ -164,17 +179,20 @@ struct PendingCompletionsTests {
 
         // Firing one leaves nothing else touched.
         scheduler.fire(1)
+        await drain()
         #expect(recorder.commits == [Commit(id: "rem-b", occurrence: day2)])
         scheduler.fire(0) // the cancelled one
+        await drain()
         #expect(recorder.commits.count == 1)
     }
 
     @Test("toggling a key again after it committed starts a fresh pending")
     @MainActor
-    func freshPendingAfterCommit() {
+    func freshPendingAfterCommit() async {
         let (pending, scheduler, recorder) = make()
         pending.toggle(key: "k", reminderID: "r", occurrence: day1)
         scheduler.fire(0)
+        await drain()
         #expect(recorder.commits.count == 1)
 
         pending.toggle(key: "k", reminderID: "r", occurrence: day1)
@@ -183,22 +201,25 @@ struct PendingCompletionsTests {
         #expect(scheduler.timers.count == 2)
         #expect(recorder.commits.count == 1)
         scheduler.fire(1)
+        await drain()
         #expect(recorder.commits.count == 2)
     }
 
     @Test("a cancelled then restarted key is governed only by the newest timer")
     @MainActor
-    func staleTimerCannotCommitARestartedKey() {
+    func staleTimerCannotCommitARestartedKey() async {
         let (pending, scheduler, recorder) = make()
         pending.toggle(key: "k", reminderID: "r", occurrence: day1) // timer 0
         pending.toggle(key: "k", reminderID: "r", occurrence: day1) // cancel
         pending.toggle(key: "k", reminderID: "r", occurrence: day1) // timer 1
 
         scheduler.fire(0) // stale
+        await drain()
         #expect(recorder.commits.isEmpty)
         #expect(pending.isPending("k"))
 
         scheduler.fire(1)
+        await drain()
         #expect(recorder.commits.count == 1)
     }
 

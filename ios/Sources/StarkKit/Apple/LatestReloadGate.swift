@@ -10,7 +10,7 @@ import Foundation
 ///   window after `await run(...)` therefore never shows the new range before the data that
 ///   actually lands. The follow is bounded: after its own fetch a caller awaits at most
 ///   `maxFollows` newer reloads, one after the other, then returns even if more keep arriving.
-/// - `active: false` (overlay off or access not granted) drops anything in flight, calls `clear`
+/// - `active: false` (access not granted) drops anything in flight, calls `clear`
 ///   and returns at once without fetching; waiters on dropped reloads return when their fetch ends.
 @MainActor
 public final class LatestReloadGate {

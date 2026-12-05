@@ -6,8 +6,6 @@ import StarkKit
 /// write shows its `ItemRouterError.message` here and the sheet stays open.
 struct SheetErrorBanner: View {
     let text: String
-    /// A notice (nothing failed) uses the main screen's notice strip colour, not the accent.
-    var isNotice = false
     let onDismiss: () -> Void
 
     var body: some View {
@@ -18,7 +16,7 @@ struct SheetErrorBanner: View {
                 .padding(Spacing.sm + 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isNotice ? Colors.card : Colors.accent.opacity(0.25)))
+                    .fill(Colors.accent.opacity(0.25)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(text)

@@ -21,11 +21,8 @@ final class AppleOverlayModel {
 
     private static let log = Logger(subsystem: "com.caritos.todo-txt", category: "AppleOverlay")
 
-    /// Always on since the Apple write path (phase 1, decision 11): Stark's new items live in
-    /// Apple, so they must never vanish from view. The old persisted switch
-    /// (`appleOverlay.enabled`) is no longer read, so an install that had it off gets the overlay
-    /// on too. Access is still only requested from `AccessRequiredView`'s button.
-    var isEnabled: Bool { true }
+    /// The overlay has no off switch (Stark's items live in Apple, so they must never vanish from
+    /// view). Access is only requested from `AccessRequiredView`'s button.
     var access: AppleAccess
     var calendars: [AppleCalendarInfo] = []
     /// Persisted as the excluded ids only (no names, no paths).
@@ -37,7 +34,7 @@ final class AppleOverlayModel {
             applySelection()
         }
     }
-    /// The filtered items for the agenda; empty unless enabled and granted.
+    /// The filtered items for the agenda; empty unless access is granted.
     private(set) var snapshot = AppleSnapshot(events: [], reminders: [])
     /// Whether the first fetch after launch (or after access was granted) has finished, landed or
     /// failed: until then the agenda shows a loading state instead of empty days.
@@ -118,13 +115,13 @@ final class AppleOverlayModel {
 
     /// The Settings screen appeared or came back to the foreground (the user may have changed
     /// access in iOS Settings): re-read access and, when granted, the calendar list. Never asks.
-    /// Access that became granted with the switch on reloads the last range (through the gate,
+    /// Access that became granted reloads the last range (through the gate,
     /// like the store-changed reload); access that was lost clears the snapshot; no change, no work.
     func refreshAccess() async {
         let previous = access
         access = provider.accessState()
         await refreshCalendars()
-        switch AppleAccessChange.action(previous: previous, current: access, isEnabled: isEnabled) {
+        switch AppleAccessChange.action(previous: previous, current: access) {
         case .none:
             break
         case .reload:
@@ -142,7 +139,7 @@ final class AppleOverlayModel {
         emptySnapshots()
     }
 
-    /// Writes only when something is there: an overlay-off user reaches this on every reload, and
+    /// Writes only when something is there: a user without access reaches this on every reload, and
     /// an unconditional write to the observed `snapshot` would redraw every screen reading it.
     private func emptySnapshots() {
         let empty = AppleSnapshot(events: [], reminders: [])
@@ -158,7 +155,7 @@ final class AppleOverlayModel {
 
     /// Whether a reload can change the snapshot. When false the snapshot is empty and stays empty,
     /// so a caller that moves the window need not wait for a reload.
-    var isActive: Bool { isEnabled && provider.accessState() == .granted }
+    var isActive: Bool { provider.accessState() == .granted }
 
     /// A screen's range changed: fetch over the hull of every screen's range (`AppleFetchWindow`),
     /// so the month grid's reload cannot drop the agenda's items. `nil` releases the screen.
@@ -197,7 +194,7 @@ final class AppleOverlayModel {
         let reminderRange = reminderStart...display.upperBound
         let provider = self.provider
         await gate.run(
-            active: isEnabled && access == .granted,
+            active: access == .granted,
             fetch: { [weak self] in
                 await self?.refreshCalendars()
                 // `fetch` is `@concurrent` (protocol and witness): it leaves the main actor here.
@@ -235,7 +232,7 @@ final class AppleOverlayModel {
     }
 
     private func applySelection() {
-        guard isEnabled, access == .granted else {
+        guard access == .granted else {
             let empty = AppleSnapshot(events: [], reminders: [])
             if snapshot != empty { snapshot = empty }
             return

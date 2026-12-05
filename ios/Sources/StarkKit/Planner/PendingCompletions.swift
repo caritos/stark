@@ -35,33 +35,18 @@ public final class PendingCompletions: ObservableObject {
         let cancel: @MainActor () -> Void
     }
 
-    private enum Committer {
-        case sync(@MainActor (_ reminderID: String, _ occurrence: Date) -> Void)
-        case async(@MainActor (_ reminderID: String, _ occurrence: Date) async -> Void)
-    }
-
     private let delay: TimeInterval
     private let schedule: PendingScheduler
-    private let committer: Committer
+    private let asyncCommit: @MainActor (_ reminderID: String, _ occurrence: Date) async -> Void
     private var entries: [String: Entry] = [:]
     private var nextSequence = 0
     /// Keys whose async commit has started but not returned: still shown as done, and a tap on
     /// them starts nothing (it would complete the same occurrence twice).
     private var committing: Set<String> = []
 
-    public init(
-        delay: TimeInterval = 2.5,
-        schedule: @escaping PendingScheduler = PendingCompletions.liveScheduler,
-        commit: @escaping @MainActor (_ reminderID: String, _ occurrence: Date) -> Void
-    ) {
-        self.delay = delay
-        self.schedule = schedule
-        self.committer = .sync(commit)
-    }
-
-    /// As `init(delay:schedule:commit:)`, for a commit that writes asynchronously (`ItemRouter`):
-    /// the key stays pending until `asyncCommit` returns, so the row never flashes back to
-    /// incomplete before the write (and the reload after it) has landed.
+    /// The commit writes asynchronously (`ItemRouter`): the key stays pending until `asyncCommit`
+    /// returns, so the row never flashes back to incomplete before the write (and the reload after
+    /// it) has landed.
     public init(
         delay: TimeInterval = 2.5,
         schedule: @escaping PendingScheduler = PendingCompletions.liveScheduler,
@@ -69,7 +54,7 @@ public final class PendingCompletions: ObservableObject {
     ) {
         self.delay = delay
         self.schedule = schedule
-        self.committer = .async(asyncCommit)
+        self.asyncCommit = asyncCommit
     }
 
     /// Runs the action on the main actor after `delay` seconds; cancelling stops it.
@@ -110,18 +95,13 @@ public final class PendingCompletions: ObservableObject {
         guard !flushing.isEmpty else { return }
         entries.removeAll()
         for (_, entry) in flushing { entry.cancel() }
-        switch committer {
-        case .sync(let commit):
-            for (_, entry) in flushing { commit(entry.reminderID, entry.occurrence) }
-            pendingKeys.removeAll()
-        case .async(let commit):
-            let keys = flushing.map(\.key)
-            committing.formUnion(keys)
-            Task { @MainActor [weak self] in
-                // One after another, in tap order.
-                for (_, entry) in flushing { await commit(entry.reminderID, entry.occurrence) }
-                self?.finishCommitting(keys)
-            }
+        let keys = flushing.map(\.key)
+        committing.formUnion(keys)
+        let commit = asyncCommit
+        Task { @MainActor [weak self] in
+            // One after another, in tap order.
+            for (_, entry) in flushing { await commit(entry.reminderID, entry.occurrence) }
+            self?.finishCommitting(keys)
         }
     }
 
@@ -137,16 +117,11 @@ public final class PendingCompletions: ObservableObject {
         entries[key] = nil
         // Commit before clearing the pending flag (as the Expo hook does), so the row goes
         // straight from "pending" to "committed" with no frame of looking incomplete in between.
-        switch committer {
-        case .sync(let commit):
-            commit(entry.reminderID, entry.occurrence)
-            pendingKeys.remove(key)
-        case .async(let commit):
-            committing.insert(key)
-            Task { @MainActor [weak self] in
-                await commit(entry.reminderID, entry.occurrence)
-                self?.finishCommitting([key])
-            }
+        committing.insert(key)
+        let commit = asyncCommit
+        Task { @MainActor [weak self] in
+            await commit(entry.reminderID, entry.occurrence)
+            self?.finishCommitting([key])
         }
     }
 }

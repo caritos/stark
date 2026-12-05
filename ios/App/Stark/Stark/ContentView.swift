@@ -321,8 +321,8 @@ struct ContentView: View {
 
     /// Re-centres the agenda window on `anchor` once the Apple overlay has fetched the new display
     /// range, so the window never shows a range before its Apple items are in. `move` sets the anchor and the scroll request together.
-    /// With the overlay off or not granted the snapshot cannot change, so `move` runs at once,
-    /// exactly as before the overlay; the new range is still recorded for a later reload.
+    /// Without access the snapshot cannot change, so `move` runs at once; the new range is still
+    /// recorded for a later reload.
     private func moveAgendaWindow(to anchor: Date, move: @escaping () -> Void) {
         windowMoveToken += 1
         let token = windowMoveToken

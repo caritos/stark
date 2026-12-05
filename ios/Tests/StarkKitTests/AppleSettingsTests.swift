@@ -84,12 +84,11 @@ struct AppleSettingsTests {
         #expect(!AppleSettings.showsOpenSettings(.notAsked))
     }
 
-    @Test func calendarListShowsOnlyWhenOnAndGranted() {
-        #expect(AppleSettings.showsCalendars(isEnabled: true, access: .granted))
-        #expect(!AppleSettings.showsCalendars(isEnabled: false, access: .granted))
-        #expect(!AppleSettings.showsCalendars(isEnabled: true, access: .denied))
-        #expect(!AppleSettings.showsCalendars(isEnabled: true, access: .writeOnly))
-        #expect(!AppleSettings.showsCalendars(isEnabled: true, access: .notAsked))
+    @Test func calendarListShowsOnlyWhenGranted() {
+        #expect(AppleSettings.showsCalendars(access: .granted))
+        #expect(!AppleSettings.showsCalendars(access: .denied))
+        #expect(!AppleSettings.showsCalendars(access: .writeOnly))
+        #expect(!AppleSettings.showsCalendars(access: .notAsked))
     }
 
     // MARK: - Colour

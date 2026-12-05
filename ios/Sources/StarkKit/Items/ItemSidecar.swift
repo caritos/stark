@@ -162,16 +162,6 @@ public actor ItemSidecar {
         }
     }
 
-    /// Blocks for an item: by identifier first, then by any stored identifier sharing `externalID`.
-    public func planBlocks(for identifier: String, externalID: String?) throws -> [PlanBlock] {
-        let data = try load()
-        let direct = data.plans.filter { $0.reminderID == identifier }
-        if !direct.isEmpty { return direct }
-        guard let externalID else { return [] }
-        let stored = Set(data.externalIDs.filter { $0.value == externalID }.keys)
-        return data.plans.filter { stored.contains($0.reminderID) }
-    }
-
     // MARK: Identifier changes
 
     /// Rewrites every stored reference to `oldID` (plans, outcomes, external-id map).

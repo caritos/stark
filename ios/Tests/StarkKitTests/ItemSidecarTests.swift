@@ -114,19 +114,6 @@ struct ItemSidecarTests {
         #expect(try await s.plans(on: day("2026-11-17")).count == 1)
     }
 
-    @Test("plan blocks re-match on the external id after the identifier changed")
-    func planRematch() async throws {
-        let s = sidecar(tempFile())
-        try await s.replacePlans(on: day("2026-11-16"), with: [block("p1", ref: "OLD", on: "2026-11-16")],
-                                 externalIDs: ["OLD": "EXT-1"])
-        #expect(try await s.planBlocks(for: "NEW", externalID: "EXT-1").map(\.id) == ["p1"])
-        #expect(try await s.planBlocks(for: "OLD", externalID: nil).map(\.id) == ["p1"])
-        #expect(try await s.planBlocks(for: "NEW", externalID: "OTHER").isEmpty)
-        try await s.remap(oldID: "OLD", newID: "NEW")
-        #expect(try await s.plans(on: day("2026-11-16")).first?.reminderID == "NEW")
-        #expect(try await s.planBlocks(for: "NEW", externalID: nil).count == 1)
-    }
-
     @Test("remap moves a mark to the new identifier and keeps its external id")
     func remapMovesMark() async throws {
         let s = sidecar(tempFile())
