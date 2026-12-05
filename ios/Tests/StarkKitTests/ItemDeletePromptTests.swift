@@ -31,14 +31,12 @@ struct ItemDeletePromptTests {
                 == "This deletes every occurrence from Reminders.")
     }
 
-    @Test("a repeat Stark can't represent is still a series: delete names every occurrence and one occurrence can be removed")
+    @Test("a repeat Stark can't represent is still a series: delete names every occurrence")
     func unrepresentableRepeatIsASeries() {
         let details = eventDetails(unrepresentable: true)
         #expect(ItemDeletePrompt.isSeries(isRecurring: false, details: details))
         #expect(ItemDeletePrompt.message(isRecurring: false, appleApp: "Calendar", details: details)
                 == "This deletes every occurrence from Calendar.")
-        #expect(EventOutcomeActions(isRecurring: ItemDeletePrompt.isSeries(isRecurring: false, details: details))
-                    .showsRemoveOccurrence)
     }
 
     @Test("an event the owner organises with invitees says they may be notified; an invitee-only one does not")

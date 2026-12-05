@@ -379,67 +379,6 @@ struct AgendaBuilderTests {
         #expect(forward.map(\.title) == ["Overdue A", "Overdue B", "Same time A", "Same time B", "Same time E"])
     }
 
-    // MARK: - Event outcome
-
-    @Test("an event occurrence reports the outcome recorded for its own day only")
-    func outcomePerOccurrence() {
-        let event = Event(
-            id: "e1",
-            title: "Class",
-            start: d("2026-09-25"),
-            recurrence: RecurrenceRule(frequency: .weekly),
-            outcomes: [
-                EventOutcomeRecord(date: d("2026-10-02"), outcome: .attended),
-                EventOutcomeRecord(date: d("2026-10-09"), outcome: .skipped),
-            ]
-        )
-
-        let items = Array(build(events: [event]).prefix(4))
-
-        #expect(items.map { iso($0.occurrence) } == ["2026-09-25", "2026-10-02", "2026-10-09", "2026-10-16"])
-        #expect(items.map(\.outcome) == [nil, .attended, .skipped, nil])
-    }
-
-    @Test("a record for a day the event no longer occurs on matches nothing")
-    func orphanedOutcomeIsIgnored() {
-        let event = Event(
-            id: "e1",
-            title: "Dinner",
-            start: d("2026-09-25"),
-            outcomes: [EventOutcomeRecord(date: d("2026-09-26"), outcome: .attended)]
-        )
-
-        #expect(build(events: [event])[0].outcome == nil)
-    }
-
-    @Test("reminders never have an outcome")
-    func reminderHasNoOutcome() {
-        let reminder = Reminder(id: "r1", title: "Pay rent", dueDate: d("2026-09-27"))
-
-        #expect(build(reminders: [reminder])[0].outcome == nil)
-    }
-
-    @Test("an event marked attended or skipped sorts after incomplete items on the same day, like a completed reminder")
-    func outcomeEventSortsLast() {
-        // `isCompleted` is always false for events (see its doc comment), so sorting must not
-        // rely on it alone -- an attended/skipped event still needs to move to the bottom, the
-        // same place a completed reminder goes, because the row already renders it that way
-        // (dimmed, struck through) via `AgendaRowView`'s `hasOutcome`.
-        let attended = Event(
-            id: "e1", title: "Attended Event", start: dt("2026-09-22", hour: 8, minute: 0),
-            outcomes: [EventOutcomeRecord(date: d("2026-09-22"), outcome: .attended)]
-        )
-        let skipped = Event(
-            id: "e2", title: "Skipped Event", start: dt("2026-09-22", hour: 9, minute: 0),
-            outcomes: [EventOutcomeRecord(date: d("2026-09-22"), outcome: .skipped)]
-        )
-        let incomplete = Reminder(id: "r1", title: "Incomplete", dueDate: dt("2026-09-22", hour: 17, minute: 0))
-
-        let items = build(events: [attended, skipped], reminders: [incomplete])
-
-        #expect(items.map(\.title) == ["Incomplete", "Attended Event", "Skipped Event"])
-    }
-
     // MARK: - Priority
 
     @Test("a reminder's agenda item reports its priority level; events and unprioritised reminders report none")

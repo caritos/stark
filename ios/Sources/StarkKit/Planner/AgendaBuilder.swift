@@ -79,15 +79,6 @@ public struct AgendaItem: Identifiable, Equatable {
     /// synthetic `Reminder` has no recurrence; the flag is on `appleSource`).
     public var showsRepeatGlyph: Bool { isRecurring || appleSource?.isRecurringSeries == true }
 
-    /// Events only: what the user recorded for *this* occurrence (matched by calendar day), or nil
-    /// when nothing is recorded. Always nil for reminders. Derived, so it can never disagree with
-    /// the event it came from.
-    public var outcome: EventOutcome? {
-        guard case .event(let event) = kind else { return nil }
-        let calendar = Calendar(identifier: .gregorian)
-        return event.outcomes.first { calendar.isDate($0.date, inSameDayAs: occurrence) }?.outcome
-    }
-
     /// Reminders only: the priority level shown as `!` marks on the row. `.none` for events and
     /// for reminders without a priority.
     public var priority: ReminderPriority {
@@ -263,13 +254,10 @@ private struct SortKey {
     let item: AgendaItem
 }
 
-/// 0 = overdue, 1 = normal incomplete/event, 2 = completed (or, for an event, attended/skipped —
-/// `isCompleted` is always false for events, since `outcome` is the event equivalent of
-/// completion; without checking it here an attended/skipped event stayed stuck in the normal
-/// group even though the row already renders it dimmed and struck through like a completed
-/// reminder, via `AgendaRowView`'s `hasOutcome`). A planned row is never in the overdue group.
+/// 0 = overdue, 1 = normal incomplete/event, 2 = completed. A planned row is never in the overdue
+/// group.
 private func sortGroup(_ item: AgendaItem) -> Int {
     if item.isOverdue && item.plan == nil { return 0 }
-    if item.isCompleted || item.outcome != nil { return 2 }
+    if item.isCompleted { return 2 }
     return 1
 }

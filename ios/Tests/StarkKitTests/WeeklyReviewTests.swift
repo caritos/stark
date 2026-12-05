@@ -151,9 +151,9 @@ struct WeeklyReviewTests {
 
     @Test("events add nothing to the review: no attended count (phase 3, spec decision 3)")
     func eventsAddNothing() {
-        let attended = Event(id: "e1", title: "Gym", start: dt("2026-09-22", hour: 18), outcomes: [EventOutcomeRecord(date: dt("2026-09-22", hour: 18), outcome: .attended)])
+        let gym = Event(id: "e1", title: "Gym", start: dt("2026-09-22", hour: 18))
         let plain = Event(id: "e3", title: "Plain", start: dt("2026-09-24", hour: 18))
-        let s = summary(events: [attended, plain], week: "2026-09-20", now: "2026-10-05")
+        let s = summary(events: [gym, plain], week: "2026-09-20", now: "2026-10-05")
         #expect(s.completed.isEmpty && s.open.isEmpty)
         #expect(!s.shareText().contains("attended"))
     }

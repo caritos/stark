@@ -7,7 +7,7 @@ public enum ItemConversion {
     /// The reminder an event becomes. Carries title, notes, start (as the due date/time; an
     /// all-day event is due at the start of its day, the model's "no time" marker), recurrence
     /// (until/count included) and exception dates. Location and URL are appended to the notes as
-    /// "Location: …" / "URL: …" lines. The end and the attended/skipped marks are dropped.
+    /// "Location: …" / "URL: …" lines. The end is dropped.
     public static func reminder(from event: Event) -> Reminder {
         Reminder(
             id: event.id,

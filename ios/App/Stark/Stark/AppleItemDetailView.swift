@@ -19,10 +19,10 @@ struct AgendaItemDetailSheet: View {
 }
 
 /// Opens a writable Apple item for editing: loads the REAL stored item (`ItemRouter.details`, with
-/// its repeat rule and write permission; never the overlay's stand-in) and, for an event, its
-/// attended/skipped mark for the tapped day. A spinner shows until it arrives; a failure shows its
-/// message and a Close button. An item the owner can't edit after all (an invitee-only event, a
-/// calendar that turned read-only) opens the read-only detail (`AppleEditorState`).
+/// its repeat rule and write permission; never the overlay's stand-in). A spinner shows until it
+/// arrives; a failure shows its message and a Close button. An item the owner can't edit after all
+/// (an invitee-only event, a calendar that turned read-only) opens the read-only detail
+/// (`AppleEditorState`).
 struct AppleItemEditor: View {
     @Environment(\.itemRouter) private var router
     @Environment(\.dismiss) private var dismiss
@@ -91,12 +91,9 @@ struct AppleItemEditor: View {
         let id = ItemOrigin.modelID(for: ref)
         do {
             let details = try await router.details(id: id, kind: ref.kind)
-            // The mark is Stark's own (sidecar); an unreadable sidecar only hides it.
-            var outcome: EventOutcome?
-            if ref.kind == .event { outcome = (try? await router.eventOutcome(id: id, on: row.occurrence)) ?? nil }
             let state = AppleEditorState(details: details)
             // The read-only detail keeps the row as the agenda showed it (the occurrence's times).
-            phase = .loaded(state, state == .readOnly ? row : row.withStoredItem(details, outcome: outcome))
+            phase = .loaded(state, state == .readOnly ? row : row.withStoredItem(details))
         } catch {
             phase = .failed(error.routerMessage)
         }

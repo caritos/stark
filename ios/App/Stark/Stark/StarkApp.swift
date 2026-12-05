@@ -151,9 +151,9 @@ struct StarkApp: App {
         #endif
     }
 
-    /// `Library/Application Support/Stark/sidecar.json` (plan blocks and outcomes of Apple items,
-    /// keyed by EventKit identifier; not in Documents). The directory is created here; a failure
-    /// surfaces later as a sidecar write error, never as a crash.
+    /// `Library/Application Support/Stark/sidecar.json` (plan blocks of Apple items, and marks
+    /// from earlier builds, keyed by EventKit identifier; not in Documents). The directory is
+    /// created here; a failure surfaces later as a sidecar write error, never as a crash.
     private static func sidecarURL() -> URL {
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Stark", isDirectory: true)

@@ -184,10 +184,8 @@ struct EditItemView: View {
                 .listRowBackground(Colors.card)
 
                 Section {
-                    if !isConverting, let actions = eventActions {
-                        if actions.showsRemoveOccurrence {
-                            Button("Remove This Occurrence") { skipOccurrence() }.foregroundStyle(Colors.accent)
-                        }
+                    if !isConverting && showsRemoveOccurrence {
+                        Button("Remove This Occurrence") { skipOccurrence() }.foregroundStyle(Colors.accent)
                     }
                     if !isConverting, let link = openableLink {
                         // Opens the link and leaves the sheet up: nothing is dismissed or saved.
@@ -297,8 +295,8 @@ struct EditItemView: View {
     private var canConvert: Bool { details.canConvert }
 
     /// Event -> reminder with a location typed: it moves into the notes on save. The reminder
-    /// keeps the URL as its own URL, so only the location moves. (An event's attended/skipped
-    /// marks live in the sidecar and move with it, so none are lost.)
+    /// keeps the URL as its own URL, so only the location moves. (Marks saved in the
+    /// sidecar by earlier builds move with the item, so none are lost.)
     private var movesDetailsToNotes: Bool {
         isConverting && originalKind == .event && FormFields.trimmedOrNil(form.location) != nil
     }
@@ -326,11 +324,11 @@ struct EditItemView: View {
         return false
     }
 
-    /// Remove This Occurrence, for events only.
-    private var eventActions: EventOutcomeActions? {
-        guard case .event = item.kind else { return nil }
+    /// Remove This Occurrence, for recurring events only.
+    private var showsRemoveOccurrence: Bool {
+        guard case .event = item.kind else { return false }
         // An Apple repeat Stark can't represent is still a series (`ItemDeletePrompt.isSeries`).
-        return EventOutcomeActions(isRecurring: ItemDeletePrompt.isSeries(isRecurring: item.isRecurring, details: details))
+        return ItemDeletePrompt.isSeries(isRecurring: item.isRecurring, details: details)
     }
 
     private var deleteMessage: String {

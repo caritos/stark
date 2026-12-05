@@ -11,12 +11,10 @@ extension AgendaItem {
 
     /// The row as the edit sheet shows it: the STORED item (`ItemRouter.details`, with its real
     /// repeat rule) in place of the overlay's stand-in, keeping the tapped occurrence, its day, the
-    /// plan and the source. `outcome` is the event's attended/skipped mark for the tapped day
-    /// (kept in Stark's sidecar for Apple events).
-    public func withStoredItem(_ details: ItemDetails, outcome: EventOutcome? = nil) -> AgendaItem {
+    /// plan and the source.
+    public func withStoredItem(_ details: ItemDetails) -> AgendaItem {
         let newKind: Kind
-        if var event = details.event {
-            if let outcome { event.outcomes = [EventOutcomeRecord(date: occurrence, outcome: outcome)] }
+        if let event = details.event {
             newKind = .event(event)
         } else if let reminder = details.reminder {
             newKind = .reminder(reminder)

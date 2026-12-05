@@ -127,43 +127,14 @@ struct ItemSidecarTests {
         #expect(try await s.planBlocks(for: "NEW", externalID: nil).count == 1)
     }
 
-    @Test("outcomes are idempotent by identifier and day, and nil clears")
-    func outcomeSetClear() async throws {
+    @Test("remap moves a mark to the new identifier and keeps its external id")
+    func remapMovesMark() async throws {
         let s = sidecar(tempFile())
-        let d = day("2026-11-16")
-        let rec = EventOutcomeRecord(date: d, outcome: .attended)
-        try await s.setOutcome(rec, for: "E1", externalID: "X1")
-        try await s.setOutcome(rec, for: "E1", externalID: "X1")
-        #expect(try await s.load().outcomes.count == 1)
-        let skipped = EventOutcomeRecord(date: d, outcome: .skipped)
-        try await s.setOutcome(skipped, for: "E1", externalID: "X1")
-        #expect(try await s.load().outcomes.count == 1)
-        #expect(try await s.outcome(for: "E1", externalID: nil, on: d) == skipped)
-        let rec17 = EventOutcomeRecord(date: day("2026-11-17"), outcome: .attended)
-        try await s.setOutcome(rec17, for: "E1", externalID: "X1")
-        #expect(try await s.load().outcomes.count == 2)
-        try await s.clearOutcome(for: "E1", externalID: nil, on: d)
-        #expect(try await s.outcome(for: "E1", externalID: "X1", on: d) == nil)
-        #expect(try await s.outcome(for: "E1", externalID: nil, on: day("2026-11-17")) == rec17)
-        // Clearing again is a no-op.
-        try await s.clearOutcome(for: "E1", externalID: nil, on: d)
-        #expect(try await s.load().outcomes.count == 1)
-    }
-
-    @Test("an outcome re-matches on the external id; a missing item keeps its record")
-    func outcomeRematchAndOrphan() async throws {
-        let s = sidecar(tempFile())
-        let d = day("2026-11-16")
-        let rec = EventOutcomeRecord(date: d, outcome: .attended)
-        try await s.setOutcome(rec, for: "OLD", externalID: "X1")
-        #expect(try await s.outcome(for: "NEW", externalID: "X1", on: d) == rec)
-        // Looking up something that exists nowhere deletes nothing.
-        #expect(try await s.outcome(for: "GONE", externalID: "Y", on: d) == nil)
-        #expect(try await s.load().outcomes.count == 1)
+        let rec = EventOutcomeRecord(date: day("2026-11-16"), outcome: .attended)
+        try await s.update { $0.outcomes = [OutcomeEntry(identifier: "OLD", externalID: "X1", record: rec)] }
         try await s.remap(oldID: "OLD", newID: "NEW")
         let entries = try await s.load().outcomes
-        #expect(entries.map(\.identifier) == ["NEW"])
-        #expect(entries.first?.externalID == "X1")
+        #expect(entries == [OutcomeEntry(identifier: "NEW", externalID: "X1", record: rec)])
     }
 
     @Test("the stored data holds no absolute file paths")
@@ -187,25 +158,15 @@ struct ItemSidecarTests {
         ny.date(from: DateComponents(year: 2026, month: 11, day: d, hour: h, minute: m))!
     }
 
-    @Test("setOutcome with a nil external id keeps the stored one")
-    func setOutcomeKeepsExternalID() async throws {
-        let s = sidecar(tempFile())
-        let d = day("2026-11-16")
-        try await s.setOutcome(EventOutcomeRecord(date: d, outcome: .attended), for: "E1", externalID: "X1")
-        try await s.setOutcome(EventOutcomeRecord(date: d, outcome: .skipped), for: "E1", externalID: nil)
-        let entries = try await s.load().outcomes
-        #expect(entries.count == 1)
-        #expect(entries.first?.externalID == "X1")
-        #expect(entries.first?.record.outcome == .skipped)
-    }
-
     @Test("remap onto an existing outcome keeps one record, the newest, and an existing external id")
     func remapOutcomeCollision() async throws {
         let s = sidecar(tempFile())
         let older = EventOutcomeRecord(date: day("2026-11-16", hour: 8), outcome: .attended)
         let newer = EventOutcomeRecord(date: day("2026-11-16", hour: 18), outcome: .skipped)
-        try await s.setOutcome(older, for: "NEW", externalID: nil)
-        try await s.setOutcome(newer, for: "OLD", externalID: "X1")
+        try await s.update { $0.outcomes = [
+            OutcomeEntry(identifier: "NEW", externalID: nil, record: older),
+            OutcomeEntry(identifier: "OLD", externalID: "X1", record: newer),
+        ] }
         try await s.remap(oldID: "OLD", newID: "NEW")
         let entries = try await s.load().outcomes
         #expect(entries.count == 1)
@@ -213,7 +174,8 @@ struct ItemSidecarTests {
         #expect(entries[0].record == newer)
         #expect(entries[0].externalID == "X1")
         // A different day for NEW is untouched.
-        try await s.setOutcome(EventOutcomeRecord(date: day("2026-11-20"), outcome: .attended), for: "OLD", externalID: nil)
+        let later = EventOutcomeRecord(date: day("2026-11-20"), outcome: .attended)
+        try await s.update { $0.outcomes.append(OutcomeEntry(identifier: "OLD", externalID: nil, record: later)) }
         try await s.remap(oldID: "OLD", newID: "NEW")
         #expect(try await s.load().outcomes.count == 2)
     }
@@ -238,8 +200,8 @@ struct ItemSidecarTests {
         let url = tempFile()
         let s = sidecar(url)
         for (i, id) in ["Z", "A", "M"].enumerated() {
-            let d = day("2026-11-1\(i + 1)")
-            try await s.setOutcome(EventOutcomeRecord(date: d, outcome: .attended), for: id, externalID: "X\(id)")
+            let record = EventOutcomeRecord(date: day("2026-11-1\(i + 1)"), outcome: .attended)
+            try await s.update { $0.outcomes.append(OutcomeEntry(identifier: id, externalID: "X\(id)", record: record)) }
         }
         let first = try Data(contentsOf: url)
         try await s.update { _ in }
@@ -253,21 +215,6 @@ struct ItemSidecarTests {
         #expect(text.contains("\"identifier\""))
         #expect(text.contains("\"externalID\""))
         #expect(SidecarData.currentVersion == 2)
-    }
-
-    @Test("the external id fallback returns the newest by date even when it has the smaller identifier")
-    func deterministicFallback() async throws {
-        let s = sidecar(tempFile())
-        let older = EventOutcomeRecord(date: day("2026-11-16", hour: 8), outcome: .attended)
-        let newer = EventOutcomeRecord(date: day("2026-11-16", hour: 18), outcome: .skipped)
-        try await s.update { $0.outcomes = [
-            OutcomeEntry(identifier: "A", externalID: "X", record: newer),
-            OutcomeEntry(identifier: "B", externalID: "X", record: older),
-        ] }
-        for _ in 0..<10 {
-            #expect(try await s.outcome(for: "NEW", externalID: "X", on: day("2026-11-16")) == newer)
-        }
-        #expect(try await s.outcome(for: "B", externalID: "X", on: day("2026-11-16")) == older)
     }
 
     private func collide(existing: (String?, Int), moved: (String?, Int)) async throws -> OutcomeEntry {
@@ -303,41 +250,6 @@ struct ItemSidecarTests {
         let r = try await collide(existing: ("X1", 8), moved: (nil, 18))
         #expect(r.record.outcome == .skipped)
         #expect(r.externalID == "X1")
-    }
-
-    @Test("a record is found by a lookup on the day of its date and setting twice replaces")
-    func setByRecordDate() async throws {
-        let s = sidecar(tempFile())
-        let first = EventOutcomeRecord(date: day("2026-11-16", hour: 8), outcome: .attended)
-        let second = EventOutcomeRecord(date: day("2026-11-16", hour: 8), outcome: .skipped)
-        try await s.setOutcome(first, for: "E1", externalID: "X1")
-        try await s.setOutcome(second, for: "E1", externalID: "X1")
-        #expect(try await s.load().outcomes.count == 1)
-        #expect(try await s.outcome(for: "E1", externalID: nil, on: day("2026-11-16", hour: 22)) == second)
-        #expect(try await s.outcome(for: "E1", externalID: nil, on: day("2026-11-17")) == nil)
-    }
-
-    @Test("outcomes match by calendar day at read time in a non-UTC zone")
-    func outcomeNonUTCBoundary() async throws {
-        let url = tempFile()
-        let s = ItemSidecar(fileURL: url, calendar: ny)
-        let late = nyDate(16, 23, 30)
-        let rec = EventOutcomeRecord(date: late, outcome: .attended)
-        try await s.setOutcome(rec, for: "E1", externalID: nil)
-        #expect(try await s.outcome(for: "E1", externalID: nil, on: nyDate(16, 8, 0)) == rec)
-        #expect(try await s.outcome(for: "E1", externalID: nil, on: nyDate(17, 0, 30)) == nil)
-    }
-
-    /// Rule: a mark belongs to the calendar day of its stored instant in the calendar in force at read time.
-    @Test("changing the calendar's zone between write and read uses the new zone")
-    func outcomeZoneChange() async throws {
-        let url = tempFile()
-        let instant = day("2026-11-17", hour: 3) // 22:00 on Nov 16 in New York, Nov 17 in UTC
-        let rec = EventOutcomeRecord(date: instant, outcome: .attended)
-        try await ItemSidecar(fileURL: url, calendar: ny).setOutcome(rec, for: "E1", externalID: nil)
-        let reader = ItemSidecar(fileURL: url, calendar: utc)
-        #expect(try await reader.outcome(for: "E1", externalID: nil, on: day("2026-11-17", hour: 12)) == rec)
-        #expect(try await reader.outcome(for: "E1", externalID: nil, on: day("2026-11-16", hour: 12)) == nil)
     }
 
     @Test("plans bucket by local day at read time in a non-UTC zone")
@@ -392,6 +304,34 @@ struct ItemSidecarTests {
         let data = try await sidecar(url).load()
         #expect(data.plans.map(\.id) == ["p1"])
         #expect(data.externalIDs == ["apple-new-local-1": "ext-new-local-1"])
+    }
+
+    @Test("marks, import ledger and import date from older builds survive an unrelated write")
+    func marksFromOlderBuildsSurviveALaterWrite() async throws {
+        let url = tempFile()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"""
+        {"externalIDs":{},\#
+        "importLedger":{"local-1":"apple-new-local-1"},\#
+        "importedAt":"2027-01-16T10:00:00Z",\#
+        "outcomes":[{"externalID":"ext-evt-1","identifier":"apple-evt-1",\#
+        "record":{"date":"2027-01-15T08:00:00Z","outcome":"skipped","recordedAt":"2027-01-15T09:30:00Z"}}],\#
+        "plans":[],"version":2}
+        """#.utf8).write(to: url)
+        let iso = ISO8601DateFormatter()
+        let date = try #require(iso.date(from: "2027-01-15T08:00:00Z"))
+        let recordedAt = try #require(iso.date(from: "2027-01-15T09:30:00Z"))
+        let importedAt = try #require(iso.date(from: "2027-01-16T10:00:00Z"))
+        let marks = [OutcomeEntry(identifier: "apple-evt-1", externalID: "ext-evt-1",
+                                  record: EventOutcomeRecord(date: date, outcome: .skipped, recordedAt: recordedAt))]
+
+        try await sidecar(url).update { $0.externalIDs["apple-x"] = "ext-x" }
+
+        let data = try await sidecar(url).load()
+        #expect(data.externalIDs == ["apple-x": "ext-x"])
+        #expect(data.outcomes == marks)
+        #expect(data.importLedger == ["local-1": "apple-new-local-1"])
+        #expect(data.importedAt == importedAt)
     }
 
     @Test("a file with neither import key writes neither")

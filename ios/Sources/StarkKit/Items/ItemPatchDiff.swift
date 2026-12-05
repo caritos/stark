@@ -19,7 +19,7 @@ extension FormFields {
 
 extension EventPatch {
     /// Only the fields that differ between `original` (the item the edit sheet started from)
-    /// and `edited`. Ids, exception dates and outcomes are never part of a patch.
+    /// and `edited`. Ids and exception dates are never part of a patch.
     public init(from original: Event, to edited: Event) {
         self.init(
             title: original.title == edited.title ? nil : edited.title,

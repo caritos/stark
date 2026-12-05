@@ -3,8 +3,7 @@ import SwiftUI
 import StarkKit
 
 /// One agenda row, Fantastical-style structure in Braun styling: a fixed-width marker column
-/// (square checkbox for reminders; for events a small filled square, a filled square with a
-/// check when attended, and an outlined square with a cross when skipped) and a text column
+/// (square checkbox for reminders; for events a bar in the calendar colour) and a text column
 /// with a small time line, the title (an incomplete reminder's priority marks `!`/`!!`/`!!!`
 /// come before it, in the accent colour), (a `%birthday`/`%anniversary` event) an emoji before the title and an age note under it, and (events) the location. The date lives in the section header, so the row never shows one
 /// except for an overdue reminder's missed date.
@@ -30,10 +29,6 @@ struct AgendaRowView: View {
 
     /// Completed, or about to be: the filled check, struck-through secondary-colour title.
     private var looksDone: Bool { item.isCompleted || isPending }
-
-    /// An event occurrence the user marked attended or "didn't attend": still shown, but dimmed
-    /// and struck like a completed reminder. The marker (check vs cross) says which.
-    private var hasOutcome: Bool { item.outcome != nil }
 
     /// The `!` / `!!` / `!!!` prefix: only for a reminder that has a priority and doesn't yet
     /// look done. It is a prefix so it survives the title's truncation.
@@ -88,14 +83,12 @@ struct AgendaRowView: View {
                 // has no second line. VoiceOver reads `accessibilitySummary`, unchanged.
                 Text(item.milestone?.chipTitle(item.title) ?? item.title)
                     .font(.subheadline)
-                    .strikethrough(hasOutcome)
                     .lineLimit(2)
-                outcomeGlyph(color: .white)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(calendarColor.opacity(hasOutcome ? 0.55 : 1), in: RoundedRectangle(cornerRadius: 8))
+            .background(calendarColor, in: RoundedRectangle(cornerRadius: 8))
             Spacer(minLength: 0)
         }
     }
@@ -147,10 +140,9 @@ struct AgendaRowView: View {
                             .accessibilityHidden(true)
                     }
                     (Text(item.title)
-                        .strikethrough(looksDone || hasOutcome)
+                        .strikethrough(looksDone)
                      + repeatGlyph)
-                        .foregroundStyle(looksDone || hasOutcome ? Colors.textSecondary : Colors.text)
-                    outcomeGlyph(color: Colors.textSecondary)
+                        .foregroundStyle(looksDone ? Colors.textSecondary : Colors.text)
                 }
                 if let note = milestone?.note {
                     Text(note)
@@ -180,19 +172,6 @@ struct AgendaRowView: View {
         return Text(" ") + Text(Image(systemName: "arrow.triangle.2.circlepath"))
             .font(.footnote)
             .foregroundColor(Colors.textSecondary)
-    }
-
-    /// An attended check / a "didn't attend" cross after an event's title.
-    @ViewBuilder
-    private func outcomeGlyph(color: Color) -> some View {
-        switch item.outcome {
-        case .attended:
-            Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(color)
-        case .skipped:
-            Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(color)
-        case nil:
-            EmptyView()
-        }
     }
 
     /// What the time line draws: an overdue reminder shows only its missed date and time (red);
@@ -246,11 +225,6 @@ struct AgendaRowView: View {
         if item.showsJoinGlyph, let link = item.conferenceLink { parts.append("has a \(link.provider.displayName) link") }
         if let source = item.appleSource { parts.append("from \(source.calendarTitle), read only") }
         if looksDone { parts.append("completed") }
-        if item.outcome == .attended {
-            parts.append("attended")
-        } else if item.outcome == .skipped {
-            parts.append("didn't attend")
-        }
         return parts.joined(separator: ", ")
     }
 

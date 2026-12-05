@@ -41,14 +41,11 @@ struct DayHistoryTests {
         #expect(!h.stats.hasPlan)
     }
 
-    @Test func skippedEventLeftOut() {
+    @Test func timedAndAllDayEventsAreListed() {
         let day = at(2026, 11, 2)
-        let skippedAt = at(2026, 11, 2, 9)
-        let skipped = Event(id: "s", title: "Church", start: skippedAt, end: at(2026, 11, 2, 10),
-                            outcomes: [EventOutcomeRecord(date: skippedAt, outcome: .skipped)])
         let kept = Event(id: "k", title: "Dentist", start: at(2026, 11, 2, 13), end: at(2026, 11, 2, 14))
         let allDay = Event(id: "ad", title: "Fair", start: at(2026, 11, 2), isAllDay: true)
-        let h = make(day: day, events: [skipped, kept, allDay], reminders: [], plans: [])
+        let h = make(day: day, events: [kept, allDay], reminders: [], plans: [])
         #expect(h.events.map(\.title) == ["Dentist"])
         #expect(h.allDayEvents.map(\.title) == ["Fair"])
     }

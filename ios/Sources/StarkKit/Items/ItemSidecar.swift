@@ -1,8 +1,29 @@
 // ios/Sources/StarkKit/Items/ItemSidecar.swift
 import Foundation
 
+/// What the user did about one occurrence of an event. No screen shows or sets these marks any
+/// more; the types remain so that marks saved by earlier builds round-trip unchanged.
+public enum EventOutcome: String, Equatable, Codable, Sendable {
+    case attended
+    case skipped
+}
+
+/// One recorded outcome. `date` is the occurrence's start; a record belongs to an occurrence by
+/// calendar day.
+public struct EventOutcomeRecord: Equatable, Codable, Sendable {
+    public var date: Date
+    public var outcome: EventOutcome
+    public var recordedAt: Date?
+
+    public init(date: Date, outcome: EventOutcome, recordedAt: Date? = nil) {
+        self.recordedAt = recordedAt
+        self.date = date
+        self.outcome = outcome
+    }
+}
+
 /// One outcome mark for an Apple item. The day it belongs to is derived from `record.date`
-/// at read time (see `ItemSidecar`), never stored.
+/// (see `ItemSidecar`), never stored.
 public struct OutcomeEntry: Codable, Equatable, Sendable {
     public var identifier: String
     public var externalID: String?
@@ -15,7 +36,7 @@ public struct OutcomeEntry: Codable, Equatable, Sendable {
     }
 }
 
-/// Everything Stark keeps locally about Apple-owned items: plan blocks and event outcomes. Plain
+/// Everything Stark keeps locally about Apple-owned items: plan blocks and outcome marks. Plain
 /// data; never holds absolute file paths.
 ///
 /// Files written before 2026-11-17 may also hold a `bridgeLedger` key (the removed Claude Code
@@ -79,9 +100,10 @@ public typealias SidecarWriter = @Sendable (Data, URL) throws -> Void
 /// The local sidecar file. Missing file = empty data; any other failure throws.
 /// A missing Apple item never deletes records: orphans stay until the user acts.
 ///
-/// Day rule: an outcome belongs to the calendar day of its `record.date` in the injected calendar
-/// at READ time (`calendar.isDate(_:inSameDayAs:)`); a plan block belongs to the day of its `start`
-/// the same way. Nothing day-shaped is stored, so a time-zone change re-buckets by the new zone.
+/// Day rule: a plan block belongs to the calendar day of its `start` in the injected calendar at
+/// READ time (`calendar.isDate(_:inSameDayAs:)`); an outcome mark belongs to the day of its
+/// `record.date` the same way (used by `remap`). Nothing day-shaped is stored, so a time-zone
+/// change re-buckets by the new zone.
 public actor ItemSidecar {
     private let fileURL: URL
     private let calendar: Calendar
@@ -148,44 +170,6 @@ public actor ItemSidecar {
         guard let externalID else { return [] }
         let stored = Set(data.externalIDs.filter { $0.value == externalID }.keys)
         return data.plans.filter { stored.contains($0.reminderID) }
-    }
-
-    // MARK: Outcomes
-
-    public func outcome(for identifier: String, externalID: String?, on day: Date) throws -> EventOutcomeRecord? {
-        let sameDay = try load().outcomes.filter { calendar.isDate($0.record.date, inSameDayAs: day) }
-        let newestFirst = { (list: [OutcomeEntry]) in list.sorted(by: Self.isNewer) }
-        if let hit = newestFirst(sameDay.filter { $0.identifier == identifier }).first { return hit.record }
-        guard let externalID else { return nil }
-        return newestFirst(sameDay.filter { $0.externalID == externalID }).first?.record
-    }
-
-    /// Sets the mark for the occurrence on the day of `record.date` (the occurrence start).
-    /// Idempotent: replaces any mark for the same identifier or external id on that day. A nil
-    /// `externalID` keeps the one already stored.
-    public func setOutcome(_ record: EventOutcomeRecord, for identifier: String, externalID: String?) throws {
-        try update { data in
-            let matches = Self.matcher(calendar, identifier: identifier, externalID: externalID, day: record.date)
-            let kept = externalID
-                ?? data.outcomes.first { matches($0) && $0.identifier == identifier && $0.externalID != nil }?.externalID
-                ?? data.outcomes.first { matches($0) && $0.externalID != nil }?.externalID
-            data.outcomes.removeAll(where: matches)
-            data.outcomes.append(OutcomeEntry(identifier: identifier, externalID: kept, record: record))
-        }
-    }
-
-    /// Removes the mark for the identifier (or external id) on the calendar day of `day`.
-    public func clearOutcome(for identifier: String, externalID: String?, on day: Date) throws {
-        try update { data in
-            data.outcomes.removeAll(where: Self.matcher(calendar, identifier: identifier, externalID: externalID, day: day))
-        }
-    }
-
-    private static func matcher(_ calendar: Calendar, identifier: String, externalID: String?, day: Date) -> (OutcomeEntry) -> Bool {
-        { e in
-            calendar.isDate(e.record.date, inSameDayAs: day)
-                && (e.identifier == identifier || (externalID != nil && e.externalID == externalID))
-        }
     }
 
     // MARK: Identifier changes

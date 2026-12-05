@@ -91,8 +91,7 @@ struct ItemRouterTests {
         let sidecar = ItemSidecar(fileURL: url, calendar: days)
         let counter = Counter()
         let router = ItemRouter(repository: repo ?? fake, sidecar: sidecar,
-                                destinations: destinations, calendar: days,
-                                now: { Date(timeIntervalSince1970: 1_800_000_000) })
+                                destinations: destinations, calendar: days)
         router.onDidWrite = { counter.writes += 1 }
         return Harness(router: router, repo: fake, sidecar: sidecar, counter: counter, sidecarURL: url)
     }
@@ -132,7 +131,9 @@ struct ItemRouterTests {
         // the event's BARE identifier (no prefix): it names the same EventKit item, but is not a
         // model id, so it must be refused and leave the Apple item and the sidecar untouched.
         let ref = try await h.router.add(event: Event(title: "Standup", start: at(3)))
-        try await h.router.setEventOutcome(id: ItemOrigin.modelID(for: ref), on: at(3), outcome: .attended)
+        let mark = OutcomeEntry(identifier: ref.identifier, externalID: nil,
+                                record: EventOutcomeRecord(date: at(3), outcome: .attended))
+        try await h.sidecar.update { $0.outcomes = [mark] }
         let storedBefore = try await h.repo.details(ref)
         let sidecarBefore = try await h.sidecar.load()
         let itemsBefore = await h.repo.itemCount
@@ -153,7 +154,6 @@ struct ItemRouterTests {
             ("complete", { try await router.complete(id: id, on: at(3)) }),
             ("uncomplete", { try await router.uncomplete(id: id) }),
             ("skip event", { try await router.skipEvent(id: id, on: at(3)) }),
-            ("outcome", { try await router.setEventOutcome(id: id, on: at(3), outcome: .attended) }),
             ("convert event", { _ = try await router.convertEvent(id: id, to: reminder) }),
             ("convert reminder", { _ = try await router.convertReminder(id: id, to: event) }),
             ("details", { _ = try await router.details(id: id, kind: .event) }),
@@ -352,19 +352,6 @@ struct ItemRouterTests {
         try await h.router.update(reminder: edited, url: details.reminderURL, original: details)
         let r = try await h.repo.details(ref).reminder
         #expect(r?.title == "Call mom" && r?.priority == 5 && r?.dueDate == at(3))
-    }
-
-    // MARK: Outcomes
-
-    @Test("an outcome on an Apple event goes to the sidecar, dated by the occurrence")
-    func appleOutcomeInSidecar() async throws {
-        let h = harness()
-        try await h.router.setEventOutcome(id: "apple-EV1", on: at(5, 8), outcome: .skipped)
-        let record = try await h.sidecar.outcome(for: "EV1", externalID: nil, on: at(5, 20))
-        #expect(record?.outcome == .skipped && record?.date == at(5, 8))
-        #expect(h.counter.writes == 1)
-        try await h.router.setEventOutcome(id: "apple-EV1", on: at(5, 8), outcome: nil)
-        #expect(try await h.sidecar.outcome(for: "EV1", externalID: nil, on: at(5)) == nil)
     }
 
     // MARK: Plans
@@ -580,23 +567,6 @@ struct ItemRouterTests {
 
     // MARK: External ids
 
-    @Test("an outcome set by id stores the item's external id, resolved from the repository")
-    func outcomeRecordsExternalID() async throws {
-        let h = harness(externalIDs: true)
-        let ref = try await h.router.add(event: Event(title: "x", start: at(3)))
-        let ext = try #require(ref.externalID)
-        try await h.router.setEventOutcome(id: "apple-\(ref.identifier)", on: at(3), outcome: .attended)
-        #expect(try await h.sidecar.load().outcomes.map(\.externalID) == [ext])
-    }
-
-    @Test("an outcome set with a full ref uses its external id")
-    func outcomeWithRef() async throws {
-        let h = harness()
-        try await h.router.setEventOutcome(ref: AppleItemRef(kind: .event, identifier: "EV1", externalID: "given"),
-                                           on: at(3), outcome: .skipped)
-        #expect(try await h.sidecar.load().outcomes.map(\.externalID) == ["given"])
-    }
-
     @Test("saved plans record the planned reminders' external ids")
     func plansRecordExternalIDs() async throws {
         let h = harness(externalIDs: true)
@@ -654,15 +624,6 @@ struct ItemRouterTests {
         let plans = try await h.router.applePlans(in: at(5, 0)...at(10, 0))
         #expect(plans.map(\.id) == ["a1"])
         #expect(plans.first?.reminderID == "apple-R1")
-    }
-
-    @Test("eventOutcome reads an Apple event's mark for a day from the sidecar; nil for Stark ids")
-    func eventOutcomeRead() async throws {
-        let h = harness()
-        try await h.router.setEventOutcome(id: "apple-EV1", on: at(5, 8), outcome: .attended)
-        #expect(try await h.router.eventOutcome(id: "apple-EV1", on: at(5, 20)) == .attended)
-        #expect(try await h.router.eventOutcome(id: "apple-EV1", on: at(6, 8)) == nil)
-        #expect(try await h.router.eventOutcome(id: UUID().uuidString, on: at(5, 8)) == nil)
     }
 
     @Test("converting an Apple item whose repeat Stark can't represent is refused and changes nothing")

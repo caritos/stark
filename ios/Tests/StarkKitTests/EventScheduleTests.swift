@@ -85,8 +85,7 @@ struct EventScheduleTests {
         let event = Event(
             id: "e", title: "Class", notes: "n", start: at("2026-09-20", 9), location: "Room 4",
             recurrence: RecurrenceRule(frequency: .weekly),
-            exceptionDates: [at("2026-09-27", 9)],
-            outcomes: [EventOutcomeRecord(date: at("2026-09-20", 9), outcome: .attended)]
+            exceptionDates: [at("2026-09-27", 9)]
         )
 
         let result = event.scheduled(start: at("2026-09-20", 10), end: at("2026-09-20", 11), allDay: false)
@@ -97,7 +96,6 @@ struct EventScheduleTests {
         #expect(result.location == "Room 4")
         #expect(result.recurrence == event.recurrence)
         #expect(result.exceptionDates == event.exceptionDates)
-        #expect(result.outcomes == event.outcomes)
     }
 
     @Test("scheduling keeps the URL")

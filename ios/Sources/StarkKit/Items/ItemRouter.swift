@@ -84,7 +84,7 @@ public enum ItemRouterError: Error, Equatable, Sendable {
 }
 
 /// The write facade the views call. Apple items (`apple-` ids) go to `ItemRepository` and, for
-/// Stark-only data (plan blocks, event outcomes), to `ItemSidecar`. Any other id is refused with
+/// Stark-only data (plan blocks), to `ItemSidecar`. Any other id is refused with
 /// `.notApple` before anything is read or written: Stark keeps no items of its own. New items
 /// always go to Apple's default calendar or list.
 ///
@@ -100,19 +100,16 @@ public final class ItemRouter {
     private let sidecar: ItemSidecar
     private let destinations: any DefaultDestinations
     private let calendar: Calendar
-    private let now: () -> Date
 
     public var onDidWrite: (() async -> Void)?
 
     /// `calendar` decides which day a plan block belongs to when a day's blocks are replaced.
     public init(repository: any ItemRepository, sidecar: ItemSidecar,
-                destinations: any DefaultDestinations, calendar: Calendar = Calendar(identifier: .gregorian),
-                now: @escaping () -> Date = Date.init) {
+                destinations: any DefaultDestinations, calendar: Calendar = Calendar(identifier: .gregorian)) {
         self.repository = repository
         self.sidecar = sidecar
         self.destinations = destinations
         self.calendar = calendar
-        self.now = now
     }
 
     // MARK: Read
@@ -212,7 +209,7 @@ public final class ItemRouter {
         try await appleWrite { try await repository.delete(ref) }
     }
 
-    // MARK: Complete / skip / outcome
+    // MARK: Complete / skip
 
     /// A recurring reminder moves to its next date (Apple's rule). There is no reminder skip:
     /// Apple Reminders can't skip one occurrence.
@@ -230,35 +227,6 @@ public final class ItemRouter {
     public func skipEvent(id: String, on date: Date) async throws {
         let ref = try Self.appleRef(id, .event)
         try await appleWrite { try await repository.deleteOccurrence(ref, on: date) }
-    }
-
-    /// Kept in the sidecar, dated by the occurrence (`date`); nil clears that day's mark. The
-    /// item's external id is read through the repository; use `setEventOutcome(ref:on:outcome:)`
-    /// when the caller already holds a ref carrying it.
-    public func setEventOutcome(id: String, on date: Date, outcome: EventOutcome?) async throws {
-        let ref = try Self.appleRef(id, .event)
-        try await setEventOutcome(ref: await withExternalID(ref), on: date, outcome: outcome)
-    }
-
-    /// The outcome for `ref`, stored with `ref.externalID` as given.
-    public func setEventOutcome(ref: AppleItemRef, on date: Date, outcome: EventOutcome?) async throws {
-        let stamp = now()
-        try await sidecarWrite {
-            if let outcome {
-                try await sidecar.setOutcome(EventOutcomeRecord(date: date, outcome: outcome, recordedAt: stamp),
-                                             for: ref.identifier, externalID: ref.externalID)
-            } else {
-                try await sidecar.clearOutcome(for: ref.identifier, externalID: ref.externalID, on: date)
-            }
-        }
-        await didWrite()
-    }
-
-    /// An Apple event's attended/skipped mark on `date`'s day, from the sidecar; nil when none is
-    /// recorded and for an id that is not an Apple event's (a read, so nothing to refuse).
-    public func eventOutcome(id: String, on date: Date) async throws -> EventOutcome? {
-        guard case .apple(let ref) = ItemOrigin(id: id, kind: .event) else { return nil }
-        return try await sidecarRead { try await sidecar.outcome(for: ref.identifier, externalID: nil, on: date) }?.outcome
     }
 
     /// `ref` with its external id: as given, else read once from the repository (nothing cached).

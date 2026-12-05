@@ -77,12 +77,14 @@ struct AppleEditRoutingTests {
         #expect(edited.id == row.id)
     }
 
-    @Test("a stored event carries the sidecar outcome for the tapped day")
-    func storedEventWithOutcome() {
+    @Test("a stored event replaces the stand-in but keeps the tapped occurrence and source")
+    func rowWithStoredEvent() {
         let row = appleEvent(writable: true)
-        let details = ItemDetails(event: Event(id: "apple-EV1", title: "Standup", start: when), calendarID: "c1")
-        let edited = row.withStoredItem(details, outcome: .attended)
-        #expect(edited.outcome == .attended)
+        let stored = Event(id: "apple-EV1", title: "Standup", notes: "agenda", start: when)
+        let edited = row.withStoredItem(ItemDetails(event: stored, calendarID: "c1"))
+        #expect(edited.kind == .event(stored))
+        #expect(edited.occurrence == row.occurrence)
+        #expect(edited.appleSource == row.appleSource)
     }
 
     // MARK: Rule-change confirmation

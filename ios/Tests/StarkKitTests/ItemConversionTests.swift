@@ -103,16 +103,6 @@ struct ItemConversionTests {
         #expect(ItemConversion.reminder(from: countedEvent).recurrence == counted)
     }
 
-    @Test("attended/skipped marks are not kept by a conversion")
-    func marksDropped() {
-        let event = Event(title: "Class", start: at("2026-11-03", 18), recurrence: RecurrenceRule(frequency: .weekly),
-                          outcomes: [EventOutcomeRecord(date: at("2026-11-03", 18), outcome: .attended),
-                                     EventOutcomeRecord(date: at("2026-11-10", 18), outcome: .skipped)])
-        // A converted reminder has no attendance concept; converting back has no marks either.
-        let back = ItemConversion.event(from: ItemConversion.reminder(from: event), undatedStart: Date())
-        #expect(back.outcomes.isEmpty)
-    }
-
     // MARK: Reminder -> Event
 
     @Test("a task due at 14:30 becomes a timed event with no end")
@@ -127,7 +117,6 @@ struct ItemConversionTests {
         #expect(event.isAllDay == false)
         #expect(event.location == nil)
         #expect(event.url == nil)
-        #expect(event.outcomes.isEmpty)
     }
 
     @Test("a no-time (start-of-day) task becomes an all-day event")

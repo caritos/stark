@@ -1,25 +1,5 @@
 import Foundation
 
-/// What the user did about one occurrence of an event.
-public enum EventOutcome: String, Equatable, Codable, Sendable {
-    case attended
-    case skipped
-}
-
-/// One recorded outcome. `date` is the occurrence's start; records are matched to occurrences by
-/// calendar day (like `exceptionDates`), so a later change of time-of-day keeps the mark.
-public struct EventOutcomeRecord: Equatable, Codable, Sendable {
-    public var date: Date
-    public var outcome: EventOutcome
-    public var recordedAt: Date?
-
-    public init(date: Date, outcome: EventOutcome, recordedAt: Date? = nil) {
-        self.recordedAt = recordedAt
-        self.date = date
-        self.outcome = outcome
-    }
-}
-
 public struct Event: Equatable, Codable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -30,7 +10,6 @@ public struct Event: Equatable, Codable, Identifiable, Sendable {
     public var location: String?
     public var recurrence: RecurrenceRule?
     public var exceptionDates: [Date]
-    public var outcomes: [EventOutcomeRecord]
     public var url: String?
 
     public init(
@@ -43,7 +22,6 @@ public struct Event: Equatable, Codable, Identifiable, Sendable {
         location: String? = nil,
         recurrence: RecurrenceRule? = nil,
         exceptionDates: [Date] = [],
-        outcomes: [EventOutcomeRecord] = [],
         url: String? = nil
     ) {
         self.id = id
@@ -55,7 +33,6 @@ public struct Event: Equatable, Codable, Identifiable, Sendable {
         self.location = location
         self.recurrence = recurrence
         self.exceptionDates = exceptionDates
-        self.outcomes = outcomes
         self.url = url
     }
 
