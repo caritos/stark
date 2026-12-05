@@ -15,7 +15,7 @@ struct PlanDraftCompleteTests {
         PlanBlock(id: id, reminderID: "apple-\(r)", occurrence: occ ?? at(2026, 11, 2), start: at(2026, 11, 2, h), minutes: 30)
     }
     func make(_ reminders: [AppleReminder], plans: [PlanBlock]) -> DayPlanModel {
-        DayPlanModel.make(day: day, events: [], reminders: [], plans: plans, today: today,
+        DayPlanModel.make(day: day, today: today, plans: plans,
                           apple: AppleFixtures.snapshot(reminders: reminders))
     }
 

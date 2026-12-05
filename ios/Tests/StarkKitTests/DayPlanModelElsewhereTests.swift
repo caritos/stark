@@ -15,7 +15,7 @@ struct DayPlanModelElsewhereTests {
     }
 
     func make(day: Date, reminders: [AppleReminder], elsewhere: [PlanBlock]) -> DayPlanModel {
-        DayPlanModel.make(day: day, events: [], reminders: [], plans: [], today: today,
+        DayPlanModel.make(day: day, today: today, plans: [],
                           plannedElsewhere: elsewhere, apple: AppleFixtures.snapshot(reminders: reminders),
                           calendar: cal)
     }

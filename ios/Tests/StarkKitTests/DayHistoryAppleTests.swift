@@ -30,8 +30,8 @@ struct DayHistoryAppleTests {
     }
 
     func history(_ reminders: [AppleReminder], plans: [PlanBlock]) -> DayHistory {
-        DayHistory.make(day: day, events: [], reminders: [], plans: [], today: today,
-                        apple: AppleSnapshot(events: [], reminders: reminders), sidecarPlans: plans, calendar: cal)
+        DayHistory.make(day: day, today: today, plans: plans,
+                        apple: AppleSnapshot(events: [], reminders: reminders), calendar: cal)
     }
 
     @Test func blockTheSeriesMovedPastIsDoneNeverMissed() {
@@ -80,12 +80,11 @@ struct DayHistoryAppleTests {
     }
 
     @Test func weekStatsCountAppleBlocks() {
-        let stats = DayHistory.weekStats(containing: day, reminders: [], plans: [], today: today,
+        let stats = DayHistory.weekStats(containing: day, today: today, plans: [block("r1"), block("r3")],
                                          apple: AppleSnapshot(events: [], reminders: [
                                              apple("r1", "Stretch", due: at(2026, 11, 9, 9), repeating: true),
                                              apple("r3", "Read", due: at(2026, 11, 2, 9)),
-                                         ]),
-                                         sidecarPlans: [block("r1"), block("r3")], calendar: cal)
+                                         ]), calendar: cal)
         #expect(stats.done == 1)
         #expect(stats.open == 1)
         #expect(DayHistory.weekLine(stats) == "WEEK: 1 of 2 blocks done - 50%")
@@ -96,7 +95,7 @@ struct DayHistoryAppleTests {
                                        start: at(2026, 11, 2, 9), end: at(2026, 11, 2, 9, 15), isAllDay: false,
                                        calendar: AppleCalendarInfo(id: "C1", title: "Work", accountName: "iCloud",
                                                                    colorHex: nil, isReminderList: false))
-        let h = DayHistory.make(day: day, events: [], reminders: [], plans: [], today: today,
+        let h = DayHistory.make(day: day, today: today, plans: [],
                                 apple: AppleSnapshot(events: [event], reminders: []), calendar: cal)
         #expect(h.events.map(\.title) == ["Standup"])
     }

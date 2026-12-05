@@ -23,8 +23,7 @@ struct TrayPaneTests {
     @Test func itemsComeFromTheModelPane() {
         let cal = Calendar(identifier: .gregorian)
         func at(_ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: d))! }
-        let model = DayPlanModel.make(day: at(11, 2), events: [], reminders: [], plans: [],
-                                      today: at(11, 2).addingTimeInterval(36_000),
+        let model = DayPlanModel.make(day: at(11, 2), today: at(11, 2).addingTimeInterval(36_000), plans: [],
                                       apple: AppleFixtures.snapshot(reminders: [
                                           AppleFixtures.task("p", "P", due: at(10, 30)),
                                           AppleFixtures.task("t", "T", due: at(11, 2)),

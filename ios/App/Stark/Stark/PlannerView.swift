@@ -28,8 +28,8 @@ import StarkKit
 /// The view only converts positions to times.
 ///
 /// Data (phase 3: Apple only): the overlay's snapshot supplies the events and reminders
-/// (`DayPlanModel.make(apple:)`), `PlanCache` the sidecar's blocks (read synchronously, passed
-/// once through `PlannerPlans`), and while the planner is open it registers the viewed day's
+/// (`DayPlanModel.make(apple:)`), `PlanCache` the sidecar's blocks (read synchronously, the
+/// draft's blocks standing in for the viewed day's while editing), and while the planner is open it registers the viewed day's
 /// range with the shared Apple fetch window (`.planner`). Done on a block completes
 /// through the router with the block's occurrence.
 ///
@@ -220,16 +220,13 @@ struct PlannerView: View {
 
     // MARK: Model
 
-    /// `blocks == nil` uses the saved plans; otherwise the draft's blocks replace this day's.
-    /// Every block is the sidecar's (`PlanCache`), passed once.
+    /// `blocks == nil` uses the saved plans (the sidecar's, `PlanCache`); otherwise the draft's
+    /// blocks replace them (the model only reads blocks starting on `day`).
     private func makeModel(blocks: [PlanBlock]?) -> DayPlanModel {
-        let inputs = PlannerPlans.forModel(day: day, apple: planCache.applePlans,
-                                           draftBlocks: blocks, calendar: Self.calendar)
         let saved = planCache.applePlans
-        return DayPlanModel.make(day: day, events: [], reminders: [],
-                                 plans: inputs.plans, today: today,
+        return DayPlanModel.make(day: day, today: today, plans: blocks ?? saved,
                                  plannedElsewhere: session.plannedElsewhere(of: day, saved: saved, today: today),
-                                 apple: overlay.snapshot, sidecarPlans: inputs.sidecarPlans)
+                                 apple: overlay.snapshot)
     }
 
     /// Shows `new`, moving the tray selection off a pane it no longer has (NO DATE after its last
@@ -244,8 +241,8 @@ struct PlannerView: View {
     /// A fresh draft from the sidecar's saved plans for the viewed, editable day.
     private func freshDraft() {
         let saved = makeModel(blocks: nil)
-        draft = PlanDraft(model: saved, saved: PlannerPlans.saved(on: day, apple: planCache.applePlans,
-                                                                   calendar: Self.calendar))
+        // `PlanDraft` keeps only the saved blocks starting on the model's day.
+        draft = PlanDraft(model: saved, saved: planCache.applePlans)
         setModel(saved)
     }
 
@@ -374,11 +371,10 @@ struct PlannerView: View {
 
     /// A past day: the `DayHistory` numbers above the read-only timeline. No tray, no gestures.
     private var pastDay: some View {
-        let history = DayHistory.make(day: day, events: [], reminders: [],
-                                      plans: [], today: today,
-                                      apple: overlay.snapshot, sidecarPlans: planCache.applePlans)
-        let week = DayHistory.weekStats(containing: day, reminders: [], plans: [], today: today,
-                                        apple: overlay.snapshot, sidecarPlans: planCache.applePlans)
+        let history = DayHistory.make(day: day, today: today, plans: planCache.applePlans,
+                                      apple: overlay.snapshot)
+        let week = DayHistory.weekStats(containing: day, today: today, plans: planCache.applePlans,
+                                        apple: overlay.snapshot)
         return VStack(spacing: 0) {
             PastDayHeader(history: history, weekStats: week)
             PastDayView(day: day, history: history)

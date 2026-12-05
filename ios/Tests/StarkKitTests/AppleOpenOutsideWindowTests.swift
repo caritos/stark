@@ -39,8 +39,8 @@ struct AppleOpenOutsideWindowTests {
 
     @Test func itStillLetsAnEarlierBlockReadDone() {
         func history(_ reminders: [AppleReminder]) -> DayHistory {
-            DayHistory.make(day: at(2026, 11, 2), events: [], reminders: [], plans: [], today: today,
-                            apple: AppleSnapshot(events: [], reminders: reminders), sidecarPlans: [block], calendar: cal)
+            DayHistory.make(day: at(2026, 11, 2), today: today, plans: [block],
+                            apple: AppleSnapshot(events: [], reminders: reminders), calendar: cal)
         }
         #expect(history([copy, series]).done.map(\.title) == ["Renew insurance"])
         // Without the series in the snapshot the block has nothing to match and is ignored.

@@ -7,9 +7,9 @@ import Foundation
 public struct DayPlanModel {
     public let day: Date
     /// Open reminder rows not planned on `day` and not already timed on it: overdue first (by
-    /// missed occurrence), then by occurrence. Rows from `buildAgendaItems` that are overdue have
-    /// `displayDate` pinned to start-of-today; one-offs due outside the load range (far past or
-    /// far future) keep their own due date as `displayDate`, even when overdue.
+    /// missed occurrence), then by occurrence. Overdue rows from `mergeAppleItems` have
+    /// `displayDate` pinned to start-of-today; reminders due outside the load range (far future,
+    /// or before a far-ahead day's range) keep their own due date as `displayDate`.
     public let tray: [AgendaItem]
     /// The tray split by each item's own `occurrence` (its missed date for an overdue row, never
     /// the pinned display date) against `day`, by calendar day: before `day`, newest first.
@@ -33,9 +33,7 @@ public struct DayPlanModel {
     /// cleared carried miss, lapsed day) are left out here, not deleted from the store.
     public let blocks: [PlanBlock]
     /// Plans starting on `day` whose task has been completed, by start: they stay on the
-    /// timeline as read-only DONE blocks. A one-off matches by id (completed in place); a
-    /// recurring occurrence matches its completed copy (`seriesID` = the plan's reminder id, due
-    /// on the plan's occurrence day). Empty for a lapsed day.
+    /// timeline as read-only DONE blocks (`appleDoneBlock`). Empty for a lapsed day.
     public let doneBlocks: [DoneBlock]
     public var doneCount: Int { doneBlocks.count }
 
@@ -81,39 +79,29 @@ public struct DayPlanModel {
         trayFuture = tray.filter { occurrenceDay($0) > dayStart }.sorted(by: ascending)
     }
 
-    /// - Reminder rows come from `buildAgendaItems` over `AgendaWindow.loadRange(around: day)`
-    ///   (so a recurring series contributes only its single open row, or its next occurrence),
-    ///   plus every open one-off whose due date lies outside that range (undated ones excluded).
-    /// - A recurring series' row is in the tray only when it is overdue or falls on or before
-    ///   `day`: its later next occurrence is not open yet.
+    /// Everything comes from `apple` (the overlay's snapshot, already filtered by the
+    /// calendar/list selection) and `plans` (the sidecar's blocks, reminderID `apple-<identifier>`;
+    /// the planner passes the viewed day's draft blocks instead of its saved ones while editing).
+    /// - Events and dated reminders join through `mergeAppleItems` over
+    ///   `AgendaWindow.loadRange(around: day)` (ids `apple-<identifier>`), plus every open dated
+    ///   reminder outside that range (far past or far future), with its own due date as
+    ///   `displayDate`. An Apple reminder is Apple's single open occurrence, so a repeating one
+    ///   due later is in `trayFuture` like any other.
+    /// - Open undated reminders go to `trayNoDate` (`undatedAppleReminders`), never to `tray`.
+    /// - Plans match rows by reminder id + occurrence day.
     /// - `plannedElsewhere` blocks (starting on another day, not before `today`'s day) hide the
     ///   open row they match from the tray and the timeline.
     /// - A `day` before `today`'s day has lapsed: no tray, timed tasks or blocks.
-    ///
-    /// Apple items (`apple`, default empty: local behaviour unchanged; the caller passes the
-    /// overlay's snapshot, already filtered by the calendar/list selection):
-    /// - Events and dated reminders join through `mergeAppleItems` (ids `apple-<identifier>`),
-    ///   plus every open dated reminder outside the load range, like a local one-off. An Apple
-    ///   reminder carries no recurrence (Apple's single open occurrence), so a later one is in
-    ///   `trayFuture` like any one-off.
-    /// - Open undated reminders go to `trayNoDate` (`undatedAppleReminders`), never to `tray`.
-    /// - `sidecarPlans` are `ItemRouter.plans(on:)`'s Apple blocks (reminderID = model id); they
-    ///   are added to `plans` and match rows by reminder id + occurrence day like local plans.
-    /// - Done blocks for Apple reminders follow `appleDoneBlock(for:apple:calendar:)`.
+    /// - Done blocks follow `appleDoneBlock(for:apple:calendar:)`.
     public static func make(
-        day: Date, events: [Event], reminders: [Reminder], plans localPlans: [PlanBlock], today: Date,
+        day: Date, today: Date, plans: [PlanBlock],
         plannedElsewhere: [PlanBlock] = [],
-        apple: AppleSnapshot = .empty,
-        sidecarPlans: [PlanBlock] = [],
+        apple: AppleSnapshot,
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> DayPlanModel {
-        let plans = DayPlanModel.combinedPlans(localPlans, sidecarPlans)
         let dayStart = calendar.startOfDay(for: day)
         let range = AgendaWindow.loadRange(around: day, calendar: calendar)
-        let localBuilt = buildAgendaItems(events: events, reminders: reminders, in: range, today: today)
-        let built = apple == .empty
-            ? localBuilt
-            : mergeAppleItems(localBuilt, snapshot: apple, in: range, today: today, calendar: calendar)
+        let built = mergeAppleItems([], snapshot: apple, in: range, today: today, calendar: calendar)
 
         func isOnDay(_ date: Date) -> Bool { calendar.isDate(date, inSameDayAs: dayStart) }
 
@@ -128,10 +116,6 @@ public struct DayPlanModel {
         var timelineSeen = Set<String>()
         let timedEvents = eventItems.filter { item in
             guard case .event(let e) = item.kind, !isBannerEvent(e, calendar: calendar) else { return false }
-            // An event ending exactly at the next midnight gets a spurious second-day row from
-            // `buildAgendaItems` (its span is 1): keep only rows that are real occurrences.
-            if spanDays(of: e, calendar: calendar) > 0,
-               OccurrenceExpander.expand(event: e, in: item.occurrence...item.occurrence).isEmpty { return false }
             return timelineSeen.insert(item.id).inserted
         }
 
@@ -139,7 +123,7 @@ public struct DayPlanModel {
             return DayPlanModel(day: day, tray: [], timed: [], allDayEvents: allDayEvents, events: timedEvents, blocks: [], calendar: calendar)
         }
 
-        // Every open reminder row (the agenda's, plus one-offs outside its window).
+        // Every open reminder row (the merge's, plus dated ones outside its range).
         var open = built.filter { item in
             guard case .reminder(let r) = item.kind else { return false }
             return !r.isCompleted
@@ -148,14 +132,6 @@ public struct DayPlanModel {
             if case .reminder(let r) = item.kind { return r.id } else { return nil }
         })
         let todayStart = calendar.startOfDay(for: today)
-        for r in reminders where !r.isCompleted && r.recurrence == nil && !listed.contains(r.id) {
-            // A one-off just past the load range's start can already be listed by the agenda's
-            // overdue lookback (which counts from today, not from `day`): `listed` skips it.
-            guard let due = r.dueDate, !range.contains(due) else { continue }
-            open.append(AgendaItem(kind: .reminder(r), occurrence: due, displayDate: due,
-                                   isOverdue: calendar.startOfDay(for: due) < todayStart))
-        }
-        // Open dated Apple reminders outside the load range, as for local one-offs above.
         for a in apple.reminders where !a.isCompleted && a.due != nil {
             let (r, source) = appleReminderValue(a, calendar: calendar)
             guard !listed.contains(r.id), let due = r.dueDate, !range.contains(due) else { continue }
@@ -189,13 +165,7 @@ public struct DayPlanModel {
             .sorted { ($0.displayDate, $0.id) < ($1.displayDate, $1.id) }
         let timedIDs = Set(timed.map(\.id))
         let tray = unplanned
-            .filter { item in
-                guard !timedIDs.contains(item.id) else { return false }
-                if item.isRecurring && !item.isOverdue {
-                    return calendar.startOfDay(for: item.displayDate) <= dayStart
-                }
-                return true
-            }
+            .filter { !timedIDs.contains($0.id) }
             .sorted { lhs, rhs in
                 if lhs.isOverdue != rhs.isOverdue { return lhs.isOverdue }
                 return (lhs.occurrence, lhs.id) < (rhs.occurrence, rhs.id)
@@ -208,7 +178,7 @@ public struct DayPlanModel {
             .filter { isOnDay($0.start) && !blockIDs.contains($0.id) }
             .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
             .compactMap { plan -> DoneBlock? in
-                guard let done = doneBlock(for: plan, reminders: reminders, apple: apple, calendar: calendar),
+                guard let done = appleDoneBlock(for: plan, apple: apple, calendar: calendar),
                       doneSeen.insert(plan.id).inserted else { return nil }
                 return done
             }
@@ -218,32 +188,8 @@ public struct DayPlanModel {
                             calendar: calendar)
     }
 
-    /// `local` then `sidecar`, each block id once (the first wins), so a block passed in both lists
-    /// counts once. The app passes the draft's blocks as `local` and the sidecar's other blocks
-    /// as `sidecar` (`PlannerPlans.forModel`). Without duplicates the result is `local + sidecar`.
-    static func combinedPlans(_ local: [PlanBlock], _ sidecar: [PlanBlock]) -> [PlanBlock] {
-        var seen = Set<String>()
-        return (local + sidecar).filter { seen.insert($0.id).inserted }
-    }
-
-    /// The plan as a done block when its task is completed: a one-off by id, a recurring
-    /// occurrence by its completed copy (`seriesID` = the plan's reminder id, due on the plan's
-    /// occurrence day). nil when no completed reminder matches. An Apple plan (reminderID
-    /// `apple-<identifier>`) is matched against `apple` instead (`appleDoneBlock`).
-    static func doneBlock(for plan: PlanBlock, reminders: [Reminder], apple: AppleSnapshot = .empty,
-                          calendar: Calendar) -> DoneBlock? {
-        let match = reminders.first { r in
-            guard r.isCompleted else { return false }
-            if r.id == plan.reminderID { return true }
-            guard r.seriesID == plan.reminderID, let due = r.dueDate ?? r.completedDate else { return false }
-            return calendar.isDate(due, inSameDayAs: plan.occurrence)
-        }
-        if let match { return DoneBlock(block: plan, title: match.title) }
-        return appleDoneBlock(for: plan, apple: apple, calendar: calendar)
-    }
-
-    /// The Apple reminder this plan refers to (`apple-<identifier>`), or nil (a local plan, or the
-    /// reminder is not in the snapshot).
+    /// The Apple reminder this plan refers to (`apple-<identifier>`), or nil (not an Apple id, or
+    /// the reminder is not in the snapshot).
     static func appleReminder(for plan: PlanBlock, in apple: AppleSnapshot) -> AppleReminder? {
         guard plan.reminderID.hasPrefix(ItemOrigin.applePrefix) else { return nil }
         let identifier = String(plan.reminderID.dropFirst(ItemOrigin.applePrefix.count))
@@ -252,8 +198,8 @@ public struct DayPlanModel {
 
     /// An Apple plan reads DONE (spec Decision 1, spike (a)) when, in order:
     /// 1. the reminder itself is completed (a one-off, or a series that ended);
-    /// rules 2 and 3 only for a REPEATING reminder (`AppleReminder.isRecurring`; a one-off then
-    /// reads like a local one-off: open, MISSED on a past day, no block when its due day moved):
+    /// rules 2 and 3 only for a REPEATING reminder (`AppleReminder.isRecurring`; a one-off is
+    /// otherwise open, MISSED on a past day, and has no block when its due day moved):
     /// 2. a completed copy exists for that occurrence: another completed reminder in the same list
     ///    with the same title, due on the plan's occurrence day (Apple leaves one per completion of
     ///    a repeating reminder, with a new identifier and the old due date): positive evidence;

@@ -12,7 +12,7 @@ struct DayHistoryTests {
     var today: Date { at(2026, 11, 4, 10) }
 
     func make(day: Date, events: [AppleCalendarEvent] = [], reminders: [AppleReminder], plans: [PlanBlock]) -> DayHistory {
-        DayHistory.make(day: day, events: [], reminders: [], plans: plans, today: today,
+        DayHistory.make(day: day, today: today, plans: plans,
                         apple: AppleFixtures.snapshot(events: events, reminders: reminders), calendar: cal)
     }
 
@@ -111,7 +111,7 @@ struct DayHistoryTests {
             plan("3", "f", occ: at(2026, 11, 5), start: at(2026, 11, 5, 9), minutes: 30),
             plan("4", "p", occ: at(2026, 10, 31), start: at(2026, 10, 31, 9), minutes: 30),
         ]
-        let s = DayHistory.weekStats(containing: at(2026, 11, 3), reminders: [], plans: plans, today: today,
+        let s = DayHistory.weekStats(containing: at(2026, 11, 3), today: today, plans: plans,
                                      apple: AppleFixtures.snapshot(reminders: [done, open, future, prev]), calendar: cal)
         #expect(s.done == 1)
         #expect(s.open == 1)

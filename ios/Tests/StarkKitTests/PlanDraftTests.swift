@@ -12,7 +12,7 @@ struct PlanDraftTests {
     var day: Date { at(2026, 11, 3) }
 
     func model(reminders: [AppleReminder], events: [AppleCalendarEvent] = [], plans: [PlanBlock] = []) -> DayPlanModel {
-        DayPlanModel.make(day: day, events: [], reminders: [], plans: plans, today: today,
+        DayPlanModel.make(day: day, today: today, plans: plans,
                           apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
     func item(_ model: DayPlanModel, _ id: String) -> AgendaItem {
@@ -189,7 +189,7 @@ struct PlanDraftDoneBlockTests {
     }
 
     func model(plans: [PlanBlock]) -> DayPlanModel {
-        DayPlanModel.make(day: day, events: [], reminders: [], plans: plans, today: today,
+        DayPlanModel.make(day: day, today: today, plans: plans,
                           apple: AppleFixtures.snapshot(reminders: [open, done]))
     }
     func item(_ model: DayPlanModel) -> AgendaItem { model.tray.first { $0.title == "A" }! }

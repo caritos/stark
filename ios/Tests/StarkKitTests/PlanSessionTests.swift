@@ -13,7 +13,7 @@ struct PlanSessionTests {
     func reminder(_ id: String) -> AppleReminder { AppleFixtures.task(id, due: at(1, 9)) }
 
     func model(_ day: Int, _ reminders: [AppleReminder] = [], plans: [PlanBlock] = []) -> DayPlanModel {
-        DayPlanModel.make(day: at(day), events: [], reminders: [], plans: plans, today: today,
+        DayPlanModel.make(day: at(day), today: today, plans: plans,
                           apple: AppleFixtures.snapshot(reminders: reminders))
     }
     /// A draft for `day` that differs from its saved state.

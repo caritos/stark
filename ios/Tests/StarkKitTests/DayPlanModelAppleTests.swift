@@ -23,9 +23,8 @@ struct DayPlanModelAppleTests {
 
     func make(apple: [AppleReminder], sidecar: [PlanBlock] = [],
               elsewhere: [PlanBlock] = [], day: Date? = nil) -> DayPlanModel {
-        DayPlanModel.make(day: day ?? at(2026, 11, 2), events: [], reminders: [], plans: [], today: today,
-                          plannedElsewhere: elsewhere, apple: AppleSnapshot(events: [], reminders: apple),
-                          sidecarPlans: sidecar)
+        DayPlanModel.make(day: day ?? at(2026, 11, 2), today: today, plans: sidecar,
+                          plannedElsewhere: elsewhere, apple: AppleSnapshot(events: [], reminders: apple))
     }
 
     func ids(_ items: [AgendaItem]) -> [String] {

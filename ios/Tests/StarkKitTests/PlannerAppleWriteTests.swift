@@ -30,7 +30,7 @@ struct PlannerAppleWriteTests {
     func draft(day: Int) -> PlanDraft {
         let r = AppleFixtures.task("r\(day)", "R", due: at(11, 1, 9))
         let saved = PlanBlock(reminderID: "apple-\(r.id)", occurrence: at(11, 1, 9), start: at(11, day, 9), minutes: 30)
-        let model = DayPlanModel.make(day: at(11, day), events: [], reminders: [], plans: [saved], today: at(11, 4, 10),
+        let model = DayPlanModel.make(day: at(11, day), today: at(11, 4, 10), plans: [saved],
                                       apple: AppleFixtures.snapshot(reminders: [r]))
         var draft = PlanDraft(model: model, saved: [saved])
         draft.remove(id: saved.id)
@@ -74,42 +74,46 @@ struct PlannerAppleWriteTests {
     @Test("an undated Apple reminder gives the planner a NO DATE pane; none gives three panes")
     func panesFollowUndated() {
         let today = at(11, 4, 10)
-        let none = DayPlanModel.make(day: at(11, 4), events: [], reminders: [], plans: [], today: today)
+        let none = DayPlanModel.make(day: at(11, 4), today: today, plans: [], apple: .empty)
         #expect(TrayPane.panes(for: none) == TrayPane.allCases)
         let apple = AppleSnapshot(events: [], reminders: [appleReminder("u1", due: nil)])
-        let some = DayPlanModel.make(day: at(11, 4), events: [], reminders: [], plans: [], today: today, apple: apple)
+        let some = DayPlanModel.make(day: at(11, 4), today: today, plans: [], apple: apple)
         #expect(TrayPane.panes(for: some) == [.past, .today, .future, .noDate])
         // Planning it empties the pane again.
         let block = PlanBlock(reminderID: "apple-u1", occurrence: some.trayNoDate[0].occurrence,
                               start: at(11, 4, 9), minutes: 30)
-        let planned = DayPlanModel.make(day: at(11, 4), events: [], reminders: [], plans: [], today: today,
-                                        apple: apple, sidecarPlans: [block])
+        let planned = DayPlanModel.make(day: at(11, 4), today: today, plans: [block],
+                                        apple: apple)
         #expect(planned.trayNoDate.isEmpty)
         #expect(planned.blocks == [block])
     }
 
-    // MARK: The planner's plan inputs (each block once)
+    // MARK: The planner's plan inputs (the whole sidecar, or the draft)
 
-    @Test("the planner's plans are the sidecar's only, each once; a draft replaces the viewed day's")
+    @Test("the planner passes the whole sidecar (or the draft): only the viewed day's blocks count")
     func plannerPlanInputs() {
         let day = at(11, 4)
+        let today = at(11, 4, 8)
+        let snapshot = AppleSnapshot(events: [], reminders: [
+            appleReminder("x", due: at(11, 4)), appleReminder("y", due: at(11, 4)),
+            appleReminder("z", due: at(11, 4)),
+        ])
         let appleToday = PlanBlock(id: "A1", reminderID: "apple-x", occurrence: day, start: at(11, 4, 11), minutes: 30)
         let appleOther = PlanBlock(id: "A2", reminderID: "apple-y", occurrence: day, start: at(11, 6, 11), minutes: 30)
         let apple = [appleToday, appleOther]
 
-        // Saved: no draft blocks, the sidecar's blocks once.
-        let saved = PlannerPlans.forModel(day: day, apple: apple, draftBlocks: nil, calendar: cal)
-        #expect(saved.plans.isEmpty)
-        #expect(saved.sidecarPlans == apple)
+        // Saved: every sidecar block passed; the viewed day's is the only block.
+        let saved = DayPlanModel.make(day: day, today: today, plans: apple, apple: snapshot, calendar: cal)
+        #expect(saved.blocks == [appleToday])
 
-        // A draft replaces every saved block starting on the viewed day.
+        // A draft replaces the saved blocks.
         let edited = PlanBlock(id: "N1", reminderID: "apple-z", occurrence: day, start: at(11, 4, 14), minutes: 30)
-        let drafted = PlannerPlans.forModel(day: day, apple: apple, draftBlocks: [edited], calendar: cal)
-        #expect(drafted.plans == [edited])
-        #expect(drafted.sidecarPlans == [appleOther])
+        let drafted = DayPlanModel.make(day: day, today: today, plans: [edited], apple: snapshot, calendar: cal)
+        #expect(drafted.blocks == [edited])
 
-        // The draft's saved blocks are the viewed day's sidecar blocks, nothing else.
-        #expect(PlannerPlans.saved(on: day, apple: apple, calendar: cal) == [appleToday])
+        // The draft retains only the viewed day's saved blocks.
+        let draft = PlanDraft(model: drafted, saved: apple)
+        #expect(draft.blocksToSave.map(\.id) == ["N1", "A1"])
     }
 
     // MARK: Densities count Apple plans

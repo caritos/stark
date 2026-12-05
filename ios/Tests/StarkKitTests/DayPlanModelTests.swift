@@ -29,7 +29,7 @@ struct DayPlanModelTests {
 
     func make(events: [AppleCalendarEvent] = [], reminders: [AppleReminder], plans: [PlanBlock] = [],
               day: Date? = nil) -> DayPlanModel {
-        DayPlanModel.make(day: day ?? self.day, events: [], reminders: [], plans: plans, today: today,
+        DayPlanModel.make(day: day ?? self.day, today: today, plans: plans,
                           apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
 

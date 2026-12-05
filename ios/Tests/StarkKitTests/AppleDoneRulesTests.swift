@@ -20,12 +20,12 @@ struct AppleDoneRulesTests {
         PlanBlock(id: "b-\(id)", reminderID: "apple-\(id)", occurrence: at(11, 2), start: at(11, 2, 9), minutes: 30)
     }
     func history(_ reminders: [AppleReminder], today: Date) -> DayHistory {
-        DayHistory.make(day: at(11, 2), events: [], reminders: [], plans: [], today: today,
-                        apple: AppleSnapshot(events: [], reminders: reminders), sidecarPlans: [block("r1")], calendar: cal)
+        DayHistory.make(day: at(11, 2), today: today, plans: [block("r1")],
+                        apple: AppleSnapshot(events: [], reminders: reminders), calendar: cal)
     }
     func planner(_ reminders: [AppleReminder]) -> DayPlanModel {
-        DayPlanModel.make(day: at(11, 2), events: [], reminders: [], plans: [], today: at(11, 2, 8),
-                          apple: AppleSnapshot(events: [], reminders: reminders), sidecarPlans: [block("r1")], calendar: cal)
+        DayPlanModel.make(day: at(11, 2), today: at(11, 2, 8), plans: [block("r1")],
+                          apple: AppleSnapshot(events: [], reminders: reminders), calendar: cal)
     }
 
     @Test func isRecurringDefaultsToFalse() {
