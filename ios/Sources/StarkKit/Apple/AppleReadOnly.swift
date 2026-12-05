@@ -131,7 +131,8 @@ public enum SearchWindow {
     }
 }
 
-/// The URL that opens a read-only Apple item in Calendar or Reminders, or nil for a Stark item.
+/// The URL that opens a read-only Apple item in Calendar or Reminders, or nil for a row without an
+/// Apple source.
 ///
 /// - Event: `calshow:<seconds since 2001-01-01>` of the tapped occurrence (Calendar opens on
 ///   that day).
@@ -159,7 +160,8 @@ public func appleOpenURL(for item: AgendaItem) -> URL? {
 }
 
 /// The URL stored on a read-only Apple item (an event's from `Event.url`, a reminder's from
-/// `AppleSource.url`), or nil when absent or empty, or for a Stark item.
+/// `AppleSource.url`), or nil when absent or empty, or for a row
+/// without an Apple source.
 public func appleItemURL(_ item: AgendaItem) -> String? {
     guard let source = item.appleSource else { return nil }
     let url: String?

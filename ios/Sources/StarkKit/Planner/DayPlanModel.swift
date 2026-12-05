@@ -29,8 +29,8 @@ public struct DayPlanModel {
     public let allDayEvents: [AgendaItem]
     /// Single-day timed event rows on `day` (shown on the timeline).
     public let events: [AgendaItem]
-    /// Plans starting on `day` whose reminder occurrence is still open. Others (deleted task,
-    /// cleared carried miss, lapsed day) are left out here, not deleted from the store.
+    /// Plans starting on `day` whose reminder occurrence is still open. Others (task gone, done
+    /// or moved to another due day, lapsed day) are left out here, not deleted from the sidecar.
     public let blocks: [PlanBlock]
     /// Plans starting on `day` whose task has been completed, by start: they stay on the
     /// timeline as read-only DONE blocks (`appleDoneBlock`). Empty for a lapsed day.

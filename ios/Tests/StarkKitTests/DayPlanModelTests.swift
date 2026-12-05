@@ -60,8 +60,8 @@ struct DayPlanModelTests {
     }
 
     @Test func oneOffAtLookbackEdgeAppearsOnce() {
-        // 90 days before today is inside the agenda's overdue lookback but just outside the
-        // load range around tomorrow: it must not be listed twice.
+        // Due just before the load range around the viewed day. The merge already lists it (open
+        // overdue reminders show at any age), so the out-of-range pass must not add it again.
         let edge = task("edge", "Edge", due: at(2026, 8, 4, 9))
         let model = make(reminders: [edge])
         #expect(reminderIDs(model.tray) == ["edge"])

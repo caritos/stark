@@ -3,7 +3,7 @@ import Foundation
 @testable import StarkKit
 
 /// The "series moved past" and "completed copy" done rules apply only to REPEATING Apple
-/// reminders (`AppleReminder.isRecurring`); a one-off reads like a local one-off.
+/// reminders (`AppleReminder.isRecurring`); a one-off has neither.
 struct AppleDoneRulesTests {
     let cal = Calendar(identifier: .gregorian)
     func at(_ m: Int, _ d: Int, _ h: Int = 0) -> Date {
@@ -35,7 +35,7 @@ struct AppleDoneRulesTests {
     }
 
     @Test func oneOffMovedLaterIsMissedOnAPastDay() {
-        // Same as a local one-off whose due date moved: still open, so MISSED on a past day.
+        // A one-off whose due date moved is still open, so MISSED on a past day.
         let h = history([apple("r1", "Post letter", due: at(11, 5))], today: at(11, 4, 10))
         #expect(h.done.isEmpty)
         #expect(h.open.map(\.title) == ["Post letter"])
@@ -43,7 +43,7 @@ struct AppleDoneRulesTests {
     }
 
     @Test func oneOffMovedLaterIsNeitherABlockNorDoneToday() {
-        // Same as a local one-off: the block no longer matches its row, so it is not shown.
+        // The block no longer matches its row, so it is not shown.
         let model = planner([apple("r1", "Post letter", due: at(11, 5))])
         #expect(model.blocks.isEmpty)
         #expect(model.doneBlocks.isEmpty)

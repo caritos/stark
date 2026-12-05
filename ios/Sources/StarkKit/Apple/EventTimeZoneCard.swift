@@ -21,7 +21,8 @@ public struct EventTimeZoneCard: Equatable, Sendable {
 }
 
 extension AgendaItem {
-    /// The conference link of an Apple event row; nil for reminders and Stark's own rows.
+    /// The conference link of an Apple event row; nil for reminders and rows without an
+    /// Apple source.
     public var conferenceLink: ConferenceLink? {
         guard case .event = kind, let source = appleSource, !source.isReminder else { return nil }
         return source.conferenceLink

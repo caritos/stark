@@ -4,17 +4,16 @@ import StarkKit
 
 /// Fixed-height, Sunday-first month grid, always 6 rows x 7 columns. The cells before day 1 and
 /// after the month's last day show the neighbouring months' real dates, dimmed
-/// (`Colors.textSecondary`), with their busyness lines; tapping one selects it and scrolls the
+/// (`Colors.textSecondary`), with their busyness marks; tapping one selects it and scrolls the
 /// agenda, but the grid stays on the visible month (only the chevrons page). Today is a filled
-/// accent square (on whichever cell it falls, in the month or not), the selected day (when it
+/// accent circle (on whichever cell it falls, in the month or not), the selected day (when it
 /// isn't today) an outlined one.
 ///
-/// Under each day number sit two 1 pt lines (issue #110, replacing the old dot markers): purple
-/// (`Colors.eventDot`) for events, accent for tasks, each as wide as its own load (a third, two
-/// thirds or all of the number's width for 1 / 2-3 / 4+ items) and absent when there are none. The
-/// counts come from `gridDensity`, i.e. from the same Apple rows and plans the agenda uses
-/// (`agendaWithApple`), so the grid can't disagree with the list. The block keeps its height on an empty day, and sits below
-/// the number's square so the lines stay visible on today's filled cell.
+/// Under each day number sit up to five dots in the colours of the day's event calendars, then a
+/// small check-square glyph when the day has tasks (`busyBar`). The counts come from
+/// `gridDensity`, i.e. from the same Apple rows and plans the agenda uses (`agendaWithApple`), so
+/// the grid can't disagree with the list. The block keeps its height on an empty day, and sits
+/// below the number's circle so the marks stay visible on today's filled cell.
 ///
 /// In `.week` mode (the collapsed state) the grid is one row: the Sunday-first week of
 /// `selectedDate`, drawn with the same cells. The title is the selected day's month and the
@@ -285,7 +284,7 @@ struct MonthGridView: View {
     }
 
     /// Up to five 4 pt dots in the day's calendar colours (one `Colors.eventDot` dot when there
-    /// are events but no colour, i.e. Stark's own events), then a small check-square glyph when
+    /// are events but none of their calendars has a colour), then a small check-square glyph when
     /// the day has tasks. The block always has the same height so rows don't shift.
     private func busyBar(for counts: DayDensity) -> some View {
         let colors: [Color] = !counts.eventColors.isEmpty

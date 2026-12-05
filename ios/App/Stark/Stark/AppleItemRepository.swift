@@ -622,7 +622,8 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
         let seriesIdentifier = Self.seriesIdentifier(master.eventIdentifier ?? "")
         let predicate = store.predicateForEvents(withStart: window.lowerBound, end: window.upperBound,
                                                  calendars: [calendar])
-        return store.events(matching: predicate).filter { Self.seriesIdentifier($0.eventIdentifier ?? "") == seriesIdentifier }
+        return store.events(matching: predicate)
+            .filter { Self.seriesIdentifier($0.eventIdentifier ?? "") == seriesIdentifier }
     }
 
     // MARK: - Recurrence mapping (1:1 with RecurrenceDescriptor)

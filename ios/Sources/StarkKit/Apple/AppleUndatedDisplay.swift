@@ -3,8 +3,8 @@ import Foundation
 
 /// Undated Apple reminders (spec Decision 3) carry a sentinel occurrence (`.distantPast` in
 /// Search, `.distantFuture` in the planner) so they sort and key stably; that date must never be
-/// shown ("12/31/01", "Dec 31, 1"). Stark's own undated reminders keep their old text (local
-/// behaviour unchanged).
+/// shown ("12/31/01", "Dec 31, 1"). A row without an Apple source is left to the caller's
+/// formatting.
 extension AgendaItem {
     public static let noDateText = "No date"
 

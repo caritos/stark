@@ -14,7 +14,7 @@ public enum PlannerDays {
         return calendar.startOfDay(for: calendar.date(byAdding: .day, value: days, to: start) ?? start)
     }
 
-    /// What must be loaded for `day`: its Sunday-Saturday week widened by the overdue lookback,
+    /// What must be loaded for `day`: its Sunday-Saturday week widened by `AgendaWindow.loadRange`,
     /// and always `AgendaWindow.loadRange(around: day)` itself.
     public static func loadRange(for day: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> ClosedRange<Date> {
         let start = calendar.startOfDay(for: day)

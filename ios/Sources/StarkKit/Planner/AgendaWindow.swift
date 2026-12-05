@@ -5,13 +5,14 @@ import Foundation
 ///
 /// - `range(around:)` is the **display** window (today - 14 days through today + 60 days):
 ///   what `AgendaView` shows.
-/// - `loadRange(around:)` is the wider window reaching back `overdueLookbackDays`: the planner's
-///   Apple fetch window (`PlannerDays.loadRange`) and `DayPlanModel`'s merge range.
+/// - `loadRange(around:)` is the wider window reaching back `overdueLookbackDays`: what the
+///   planner's Apple fetch window is built from (`PlannerDays.loadRange`) and `DayPlanModel`'s
+///   merge range. It does not limit which open reminders show as overdue (any age does).
 ///
 /// Both windows are **whole days**: the lower bound is the very start of the first day and the
 /// upper bound the last second of the last day. (They used to be local noon timestamps, which
-/// made the agenda's `range.contains` silently drop events before noon on the
-/// first day and after noon on the last day.)
+/// made the agenda's `range.contains` silently drop events before noon on the first day and
+/// after noon on the last day.)
 ///
 /// The display range is always a subset of the load range.
 ///
@@ -20,7 +21,8 @@ import Foundation
 public enum AgendaWindow {
     public static let daysBefore = 14
     public static let daysAfter = 60
-    /// How far back `loadRange` reaches, and where the row's "days overdue" count is capped.
+    /// How far back `loadRange` and the reminder fetch (`AppleOverlayModel.reload`) reach, and
+    /// where the row's "days overdue" label is capped.
     public static let overdueLookbackDays = 90
 
     /// The display window.

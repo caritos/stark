@@ -1,7 +1,7 @@
 // ios/Sources/StarkKit/Models/ReminderPriority.swift
 
 /// The three priority levels the UI offers (plus none), mapped like Apple Reminders onto the
-/// iCal `PRIORITY` value stored in the `.ics`: low 9, medium 5, high 1 (1 is the highest in iCal).
+/// iCal `PRIORITY` value of a reminder: low 9, medium 5, high 1 (1 is the highest in iCal).
 public enum ReminderPriority: Int, CaseIterable, Equatable, Sendable {
     case none, low, medium, high
 

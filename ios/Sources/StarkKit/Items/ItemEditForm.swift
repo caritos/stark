@@ -2,7 +2,7 @@
 import Foundation
 
 /// The edit sheet's fields and the one rule that turns them back into an `Event` / `Reminder`
-/// (moved out of `EditItemView` unchanged, so Stark's own items save exactly as before).
+/// (moved out of `EditItemView` unchanged).
 ///
 /// Apple items need one more step (spec call 5): the form normalises what it writes back (notes
 /// and location trimmed, an all-day end that is not after the start day dropped, the repeat end

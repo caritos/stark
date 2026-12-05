@@ -310,7 +310,7 @@ struct AgendaRowTargets: View {
     /// Nil for events, which have no checkbox, and for read-only (Apple) rows.
     let onToggleComplete: (() -> Void)?
     /// A read-only reminder row: the 44pt strip stays as an inert spacer (no button, so a tap
-    /// there does nothing) and the layout matches a Stark reminder row.
+    /// there does nothing) and the layout matches a reminder row with a checkbox.
     var showsInertCheckboxStrip = false
 
     /// Apple's minimum touch target.

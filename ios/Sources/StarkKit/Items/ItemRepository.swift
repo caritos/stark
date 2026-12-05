@@ -18,7 +18,7 @@ public struct AppleItemRef: Equatable, Hashable, Sendable {
 
     /// Parses an `AgendaItem.id` of an Apple row: `apple-<identifier>-<occurrence timestamp>`
     /// (`AgendaItem.id`), optionally followed by `-plan-<plan id>`. The identifier itself may
-    /// contain hyphens. Returns nil for anything else, in particular Stark's UUID ids. The id does
+    /// contain hyphens. Returns nil for anything else, in particular a bare UUID. The id does
     /// not say what kind the row is, so the caller passes it.
     public init?(agendaItemID: String, kind: Kind) {
         var rest = Substring(agendaItemID)
@@ -32,7 +32,7 @@ public struct AppleItemRef: Equatable, Hashable, Sendable {
         self.init(kind: kind, identifier: identifier)
     }
 
-    /// The ref for an Apple overlay row, or nil for one of Stark's own rows. Taken from the row's
+    /// The ref for an Apple overlay row, or nil for a row without an Apple source. Taken from the row's
     /// MODEL id (`apple-<identifier>`), never by parsing the row id: a `.distantPast` occurrence
     /// (an undated reminder in Search) ends the row id in a negative timestamp, which the row-id
     /// parser would split at its minus sign.
@@ -219,7 +219,7 @@ extension ItemDetails {
 
     /// Whether the edit sheet may offer Event <-> Reminder. Not for a repeat Stark can't
     /// represent: the converted copy would lose it (its rule reads as nil) while the original
-    /// series is deleted. Not for a completed reminder (history), as for Stark's own items.
+    /// series is deleted. Not for a completed reminder (history).
     public var canConvert: Bool {
         guard !hasUnrepresentableRepeat else { return false }
         if event != nil { return true }

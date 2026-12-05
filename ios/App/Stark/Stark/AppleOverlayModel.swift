@@ -191,7 +191,8 @@ final class AppleOverlayModel {
         await reload(display: covering, today: today)
     }
 
-    /// Fetches events over `display` and reminders over `display` plus the overdue lookback. The
+    /// Fetches events over `display` and reminders over `display` extended back
+    /// `AgendaWindow.overdueLookbackDays` (which bounds completed ones; open ones come whole). The
     /// previous snapshot stays until the new one lands; a failed fetch keeps it. Returns once the
     /// newest reload in flight has landed (or failed), not just this one's fetch, so a caller that
     /// moves the window afterwards never shows it before its data (`LatestReloadGate`).

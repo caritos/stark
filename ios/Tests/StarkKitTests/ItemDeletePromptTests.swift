@@ -14,8 +14,8 @@ struct ItemDeletePromptTests {
                     hasAttendees: attendees)
     }
 
-    @Test("Stark's own items keep their wording")
-    func localItems() {
+    @Test("with no Apple app named, the plain wording")
+    func noAppleApp() {
         #expect(ItemDeletePrompt.message(isRecurring: false, appleApp: nil, details: nil) == "This cannot be undone.")
         #expect(ItemDeletePrompt.message(isRecurring: true, appleApp: nil, details: nil)
                 == "This deletes all future occurrences.")

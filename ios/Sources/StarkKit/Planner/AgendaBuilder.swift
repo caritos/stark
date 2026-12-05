@@ -21,8 +21,8 @@ public struct AgendaItem: Identifiable, Equatable {
     /// A planned row's `displayDate` is the plan's start.
     public let plan: PlanBlock?
 
-    /// Set only on Apple Calendar / Reminders rows (editable through `ItemRouter` unless their
-    /// calendar is not writable or the event is invitee-only); nil for Stark's own rows.
+    /// Where the row came from; every row the app builds has one. The row is editable through
+    /// `ItemRouter` unless its calendar is not writable or the event is invitee-only.
     /// Not part of `id`.
     public let appleSource: AppleSource?
 

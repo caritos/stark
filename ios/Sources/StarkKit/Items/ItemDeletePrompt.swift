@@ -10,7 +10,8 @@ public enum ItemDeletePrompt {
         isRecurring || details?.hasUnrepresentableRepeat == true
     }
 
-    /// `appleApp` is "Calendar" or "Reminders" for an Apple item, nil for Stark's own. An event
+    /// `appleApp` is "Calendar" or "Reminders" for an Apple item, nil when the row has no
+    /// Apple source (plain wording). An event
     /// the owner organises with invitees adds that they may be notified (deleting it in Apple can
     /// send them a cancellation, depending on the account).
     public static func message(isRecurring: Bool, appleApp: String?, details: ItemDetails?) -> String {

@@ -93,7 +93,7 @@ public struct PlanDraft {
         blocks.removeAll { $0.id == id }
     }
 
-    /// The task behind block `id` was just completed (by the caller, via the store): the block
+    /// The task behind block `id` was just completed (by the caller, through `ItemRouter`): the block
     /// leaves the open list and becomes a done block, which is always written back on save, so
     /// the entry is kept exactly once and other unsaved edits are untouched. Returns the block
     /// (nil for an unknown id, e.g. a second call).

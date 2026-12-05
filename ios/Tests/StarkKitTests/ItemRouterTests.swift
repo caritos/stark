@@ -190,7 +190,7 @@ struct ItemRouterTests {
 
     // MARK: Add
 
-    @Test("add goes to Apple's default calendar and list, never to the local store")
+    @Test("add goes to Apple's default calendar and list")
     func addGoesToApple() async throws {
         let h = harness()
         let eventRef = try await h.router.add(event: Event(title: "Dentist", start: at(3, 10), end: at(3, 11)))

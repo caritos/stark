@@ -1,14 +1,14 @@
 // ios/Sources/StarkKit/Apple/AppleMerge.swift
 import Foundation
 
-/// Adds the Apple Calendar / Reminders rows to Stark's agenda items and re-sorts. The rows are
-/// edited through `ItemRouter` (writable calendars); only non-writable calendars and invitee-only
+/// The agenda rows for an Apple Calendar / Reminders snapshot, sorted. The rows are edited
+/// through `ItemRouter` (writable calendars); only non-writable calendars and invitee-only
 /// events stay read-only.
 ///
 /// Apple items become synthetic, never-persisted `Event` / `Reminder` values with id
-/// `apple-<id>` and no recurrence (EventKit already expands a series into occurrences), so they
-/// can never collide with Stark's UUIDs. `range` is the display range; open reminders
-/// of any age are considered (EventKit holds one current occurrence, so there is no run to bound).
+/// `apple-<id>` (the prefix `ItemRouter` requires) and no recurrence (EventKit already expands a
+/// series into occurrences). `range` is the display range; open reminders of any age are
+/// considered (EventKit holds one current occurrence, so there is no run to bound).
 ///
 /// - Events: one row per day spanned (`spanDays`'s rule; an all-day end is its last day, inclusive). A timed event
 ///   ending exactly at a midnight does not spill onto that day (its end is exclusive). Row ids are

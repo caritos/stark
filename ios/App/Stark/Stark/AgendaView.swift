@@ -45,7 +45,7 @@ struct AgendaView: View {
     var onPlan: (Date) -> Void = { _ in }
 
     /// False until the list has been scrolled to today once real data has arrived. The display
-    /// window includes the previous 14 days, and the store loads asynchronously after the first
+    /// window includes the previous 14 days, and the Apple snapshot loads asynchronously after the first
     /// render, so the initial scroll has to be repeated when the first items arrive. (Every day
     /// has a section now, so the day list itself no longer changes when data loads.)
     @State private var hasSettled = false

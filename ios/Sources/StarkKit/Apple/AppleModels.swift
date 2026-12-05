@@ -30,7 +30,7 @@ public struct AppleCalendarInfo: Equatable, Identifiable, Sendable {
     }
 }
 
-/// Where an overlay agenda row came from. Nil on `AgendaItem` for Stark's own rows.
+/// The Apple calendar or reminder list an agenda row came from, and what is known there.
 public struct AppleSource: Equatable, Sendable {
     public let calendarID: String
     public let calendarTitle: String
@@ -166,8 +166,7 @@ public struct AppleSnapshot: Equatable, Sendable {
         self.reminders = reminders
     }
 
-    /// No Apple items: the default for every engine's `apple:` parameter, so local behaviour is
-    /// unchanged when the overlay is off.
+    /// No items.
     public static let empty = AppleSnapshot(events: [], reminders: [])
 
     /// Reminders with no due date (open or completed). The agenda never shows them; Search and the

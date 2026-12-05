@@ -55,7 +55,7 @@ public enum ItemConversion {
 
     /// An Apple event converted to a reminder: Apple reminders hold a URL, so it is kept there
     /// (returned for `ItemRouter.convertEvent(id:to:url:)`) instead of moving into the notes;
-    /// the location still goes to the notes, as for Stark's own items.
+    /// the location still goes to the notes.
     public static func appleReminder(from event: Event) -> (reminder: Reminder, url: String?) {
         var withoutURL = event
         withoutURL.url = nil

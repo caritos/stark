@@ -15,7 +15,7 @@ import Foundation
 ///   "due Sep 19" label survives.
 ///
 /// Duplicates: if several plans exist for one occurrence, only the first in `plans` order is
-/// used (the others are ignored); the store / `PlanDraft` must prevent duplicates.
+/// used (the others are ignored); `ItemSidecar` / `PlanDraft` must prevent duplicates.
 ///
 /// The plan never changes the reminder itself. The result is re-sorted with the agenda's own
 /// order (`sortAgendaItems`); planned rows sort among that day's incomplete rows at their planned
