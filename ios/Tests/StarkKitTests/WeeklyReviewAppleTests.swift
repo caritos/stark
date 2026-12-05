@@ -13,16 +13,14 @@ struct WeeklyReviewAppleTests {
     /// Week of Sunday Nov 1 2026; "now" is Wednesday Nov 4, 10:00.
     var weekStart: Date { at(11, 1) }
     var today: Date { at(11, 4, 10) }
-    let list = AppleCalendarInfo(id: "L1", title: "Inbox", accountName: "iCloud", colorHex: nil, isReminderList: true)
 
     func apple(_ id: String, _ title: String, due: Date?, completedAt: Date? = nil) -> AppleReminder {
-        AppleReminder(id: id, title: title, notes: nil, due: due, dueHasTime: false, isCompleted: completedAt != nil,
-                      completedAt: completedAt, priority: nil, calendar: list)
+        AppleFixtures.reminder(id, title: title, due: due, dueHasTime: false, completedAt: completedAt)
     }
 
-    func review(_ reminders: [AppleReminder], local: [Reminder] = []) -> WeeklyReview {
-        WeeklyReview.summary(events: [], reminders: local, weekStarting: weekStart, today: today,
-                             apple: AppleSnapshot(events: [], reminders: reminders))
+    func review(_ reminders: [AppleReminder]) -> WeeklyReview {
+        WeeklyReview.summary(weekStarting: weekStart, today: today,
+                             apple: AppleFixtures.snapshot(reminders: reminders))
     }
 
     @Test func countsAppleCompletionsByCompletionDate() {
@@ -59,10 +57,10 @@ struct WeeklyReviewAppleTests {
         #expect(r.open.allSatisfy { !$0.isCompleted && $0.appleSource != nil })
     }
 
-    @Test func appleAndLocalTogether() {
-        let local = Reminder(id: "l", title: "Local done", dueDate: at(11, 4), isCompleted: true, completedDate: at(11, 4))
-        let r = review([apple("one", "Post letter", due: at(11, 3), completedAt: at(11, 3, 18)),
-                        apple("rent", "Pay rent", due: at(11, 6))], local: [local])
+    @Test func countsBothListsTogether() {
+        let r = review([apple("l", "Done earlier", due: at(11, 4), completedAt: at(11, 4)),
+                        apple("one", "Post letter", due: at(11, 3), completedAt: at(11, 3, 18)),
+                        apple("rent", "Pay rent", due: at(11, 6))])
         #expect(r.countsLabel == "2 done · 1 open")
     }
 }

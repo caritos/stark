@@ -101,19 +101,29 @@ struct WeeklyReviewTests {
 
     // MARK: - Summary
 
-    private func summary(events: [Event] = [], reminders: [Reminder] = [], week: String, now: String) -> WeeklyReview {
-        WeeklyReview.summary(events: events, reminders: reminders, weekStarting: dt(week, hour: 0), today: dt(now, hour: 10))
+    private func summary(events: [AppleCalendarEvent] = [], reminders: [AppleReminder] = [],
+                         week: String, now: String) -> WeeklyReview {
+        WeeklyReview.summary(weekStarting: dt(week, hour: 0), today: dt(now, hour: 10),
+                             apple: AppleFixtures.snapshot(events: events, reminders: reminders))
     }
 
-    @Test("completed and open reminders are bucketed by due date within the week, sorted by occurrence")
-    func bucketing() {
-        let done2 = Reminder(id: "d2", title: "Done late", dueDate: dt("2026-09-25"), isCompleted: true, completedDate: dt("2026-09-25"))
-        let done1 = Reminder(id: "d1", title: "Done early", dueDate: dt("2026-09-21"), isCompleted: true, completedDate: dt("2026-09-21"))
-        let open = Reminder(id: "o1", title: "Open", dueDate: dt("2026-09-24"))
-        let outside = Reminder(id: "x", title: "Next week", dueDate: dt("2026-09-28"))
-        let doneOutside = Reminder(id: "y", title: "Old", dueDate: dt("2026-09-19"), isCompleted: true, completedDate: dt("2026-09-19"))
+    private func open(_ id: String, _ title: String, due: Date) -> AppleReminder {
+        AppleFixtures.reminder(id, title: title, due: due)
+    }
 
-        let s = summary(reminders: [done2, done1, open, outside, doneOutside], week: "2026-09-20", now: "2026-09-27")
+    private func done(_ id: String, _ title: String, on date: Date) -> AppleReminder {
+        AppleFixtures.reminder(id, title: title, due: date, completedAt: date)
+    }
+
+    @Test("completed and open reminders are bucketed by date within the week, sorted by occurrence")
+    func bucketing() {
+        let s = summary(reminders: [
+            done("d2", "Done late", on: dt("2026-09-25")),
+            done("d1", "Done early", on: dt("2026-09-21")),
+            open("o1", "Open", due: dt("2026-09-24")),
+            open("x", "Next week", due: dt("2026-09-28")),
+            done("y", "Old", on: dt("2026-09-19")),
+        ], week: "2026-09-20", now: "2026-09-27")
 
         #expect(s.completed.map(\.title) == ["Done early", "Done late"])
         #expect(s.open.map(\.title) == ["Open"])
@@ -121,38 +131,32 @@ struct WeeklyReviewTests {
 
     @Test("a week boundary: Saturday 23:59 is in, next Sunday 00:00 is out")
     func boundaries() {
-        let inReminder = Reminder(id: "a", title: "In", dueDate: dt("2026-09-26", hour: 23, minute: 59))
-        let outReminder = Reminder(id: "b", title: "Out", dueDate: dt("2026-09-27", hour: 0))
-        let first = Reminder(id: "c", title: "First", dueDate: dt("2026-09-20", hour: 0))
-        let s = summary(reminders: [inReminder, outReminder, first], week: "2026-09-20", now: "2026-09-27")
+        let s = summary(reminders: [
+            open("a", "In", due: dt("2026-09-26", hour: 23, minute: 59)),
+            open("b", "Out", due: dt("2026-09-27", hour: 0)),
+            open("c", "First", due: dt("2026-09-20", hour: 0)),
+        ], week: "2026-09-20", now: "2026-09-27")
         #expect(Set(s.open.map(\.title)) == ["In", "First"])
     }
 
-    @Test("an overdue-pinned reminder is bucketed by its real occurrence, not today")
-    func overduePinned() {
-        let missed = Reminder(id: "m", title: "Missed Tuesday", dueDate: dt("2026-09-22"))
-        // Today is two weeks later: the row is pinned to today, but belongs to the Tuesday week.
+    @Test("an overdue reminder is bucketed by its real due date, not today")
+    func overdueByRealDate() {
+        let missed = open("m", "Missed Tuesday", due: dt("2026-09-22"))
+        // Today is two weeks later: the reminder still belongs to the Tuesday week.
         let past = summary(reminders: [missed], week: "2026-09-20", now: "2026-10-05")
         #expect(past.open.map(\.title) == ["Missed Tuesday"])
-        #expect(past.open.first?.isOverdue == true)
+        #expect(past.open.first?.occurrence == dt("2026-09-22"))
+        #expect(past.open.first?.displayDate == dt("2026-09-22"))
+        // Review rows are never marked overdue or pinned to today.
+        #expect(past.open.first?.isOverdue == false)
         let current = summary(reminders: [missed], week: "2026-10-04", now: "2026-10-05")
         #expect(current.open.isEmpty)
     }
 
-    @Test("a recurring reminder's completed copy counts as completed")
-    func recurringCompletedCopy() {
-        let master = Reminder(id: "m", title: "Weekly", dueDate: dt("2026-09-21"), recurrence: RecurrenceRule(frequency: .weekly), exceptionDates: [dt("2026-09-21")])
-        let copy = Reminder(id: "c", title: "Weekly", dueDate: dt("2026-09-21"), isCompleted: true, completedDate: dt("2026-09-21"))
-        let s = summary(reminders: [master, copy], week: "2026-09-20", now: "2026-09-23")
-        #expect(s.completed.count == 1)
-        #expect(s.completed.first?.occurrence == dt("2026-09-21"))
-        #expect(s.open.filter { $0.occurrence < dt("2026-09-27") && $0.occurrence >= dt("2026-09-20", hour: 0) }.count == s.open.count)
-    }
-
     @Test("events add nothing to the review: no attended count (phase 3, spec decision 3)")
     func eventsAddNothing() {
-        let gym = Event(id: "e1", title: "Gym", start: dt("2026-09-22", hour: 18))
-        let plain = Event(id: "e3", title: "Plain", start: dt("2026-09-24", hour: 18))
+        let gym = AppleFixtures.event("e1", title: "Gym", start: dt("2026-09-22", hour: 18))
+        let plain = AppleFixtures.event("e3", title: "Plain", start: dt("2026-09-24", hour: 18))
         let s = summary(events: [gym, plain], week: "2026-09-20", now: "2026-10-05")
         #expect(s.completed.isEmpty && s.open.isEmpty)
         #expect(!s.shareText().contains("attended"))
@@ -160,18 +164,16 @@ struct WeeklyReviewTests {
 
     @Test("a week straddling a month boundary includes both months")
     func monthBoundary() {
-        let a = Reminder(id: "a", title: "Sep 30", dueDate: dt("2026-09-30"))
-        let b = Reminder(id: "b", title: "Oct 2", dueDate: dt("2026-10-02"))
-        let s = summary(reminders: [b, a], week: "2026-09-27", now: "2026-09-28")
+        let s = summary(reminders: [open("b", "Oct 2", due: dt("2026-10-02")), open("a", "Sep 30", due: dt("2026-09-30"))],
+                        week: "2026-09-27", now: "2026-09-28")
         #expect(s.open.map(\.title) == ["Sep 30", "Oct 2"])
         #expect(iso(s.range.upperBound) == "2026-10-03")
     }
 
     @Test("summary labels")
     func labels() {
-        let done = Reminder(id: "d", title: "D", dueDate: dt("2026-09-21"), isCompleted: true, completedDate: dt("2026-09-21"))
-        let open = Reminder(id: "o", title: "O", dueDate: dt("2026-09-22"))
-        let s = summary(reminders: [done, open], week: "2026-09-20", now: "2026-09-27")
+        let s = summary(reminders: [done("d", "D", on: dt("2026-09-21")), open("o", "O", due: dt("2026-09-22"))],
+                        week: "2026-09-20", now: "2026-09-27")
         #expect(s.countsLabel == "1 done · 1 open")
     }
 
@@ -179,9 +181,9 @@ struct WeeklyReviewTests {
 
     @Test("the share text is plain, dated and ordered: header, counts, then both lists")
     func shareText() {
-        let done = Reminder(id: "d", title: "Pay rent", dueDate: dt("2026-09-21"), isCompleted: true, completedDate: dt("2026-09-21"))
-        let open = Reminder(id: "o", title: "Call dentist", dueDate: dt("2026-09-24"))
-        let s = summary(reminders: [open, done], week: "2026-09-20", now: "2026-09-27")
+        let s = summary(reminders: [open("o", "Call dentist", due: dt("2026-09-24")),
+                                    done("d", "Pay rent", on: dt("2026-09-21"))],
+                        week: "2026-09-20", now: "2026-09-27")
         #expect(s.shareText() == """
         Weekly Review: 2026-09-20 to 2026-09-26
         1 done · 1 open

@@ -1,29 +1,22 @@
 // ios/Sources/StarkKit/Planner/WeeklyReview.swift
 import Foundation
 
-/// A Sunday-to-Saturday look back (or ahead) at what got done and what is still open.
+/// A Sunday-to-Saturday look back (or ahead) at what got done and what is still open, from Apple
+/// reminders.
 ///
-/// Built on `buildAgendaItems` (the single source of truth for what the agenda shows) and bucketed
-/// by each item's real `occurrence`, never the overdue-pinned `displayDate`: a reminder missed on
-/// Tuesday is still open for *Tuesday's* week.
-///
-/// Known limitations:
-/// - "Completed this week" means *due* that week (bucketed by occurrence date, deliberately, even
-///   though `completedAt` now records when it was ticked).
-/// - A recurring series (daily included) has ONE open row carrying its first unresolved miss, so it
-///   is bucketed into the week of that first miss, not the later weeks it was carried through.
-/// - For weeks older than the 90-day lookback an open row can appear for that week's first miss;
-///   resolving it cleared only that occurrence (the removed local store bounded clearing by the lookback).
+/// An open reminder is bucketed by its real due date, however old: one missed on Tuesday is still
+/// open for *Tuesday's* week. Known limitation: Apple keeps one current occurrence of a repeating
+/// reminder, so an unticked series is open only in that occurrence's week, not the later ones.
 public struct WeeklyReview: Equatable {
     /// Start of the week's Sunday.
     public let weekStart: Date
     /// Start of Sunday through the last second of Saturday.
     public let range: ClosedRange<Date>
-    /// Completed reminders due in the week (Apple ones: completed in the week), by occurrence.
+    /// Reminders completed in the week; `occurrence` is the completion date.
     public let completed: [AgendaItem]
-    /// Incomplete reminders whose (possibly missed) occurrence is in the week, by occurrence.
+    /// Open reminders whose due date is in the week, by `occurrence` (that due date).
     /// Events add nothing (phase 3, spec decision 3: the attended count was always 0 for Apple
-    /// events, whose marks live in the sidecar and show in the editor only).
+    /// events, whose marks live in the sidecar).
     public let open: [AgendaItem]
 
     /// e.g. "14 done · 3 open".
@@ -78,32 +71,25 @@ public struct WeeklyReview: Equatable {
         return first...dayAfterLast.addingTimeInterval(-1)
     }
 
-    /// `apple` (default empty: local behaviour unchanged) adds Apple reminders, read only from
-    /// what Apple keeps (spec Decision 1, spike (a)):
-    /// - a completed Apple reminder counts in the week of its COMPLETION date (`completedAt`, or
-    ///   its due date when Apple gave none), and that is its row's `occurrence`. Apple leaves a
-    ///   completed copy per completion of a repeating reminder, so those count like one-offs;
-    /// - an open dated Apple reminder is open when its current due date is in the week;
+    /// Read only from what Apple keeps (write-through spec Decision 1, spike (a)):
+    /// - a completed reminder counts in the week of its COMPLETION date (`completedAt`, or its due
+    ///   date when Apple gave none), and that is its row's `occurrence`. Apple leaves a completed
+    ///   copy per completion of a repeating reminder, so those count like one-offs;
+    /// - an open dated reminder is open when its current due date is in the week. Review rows are
+    ///   never marked overdue;
     /// - nothing is derived from a series having moved on (no invented completions), undated
-    ///   reminders are in no week, and events add nothing (no attended count).
+    ///   reminders are in no week, and events add nothing.
     public static func summary(
-        events: [Event],
-        reminders: [Reminder],
         weekStarting weekStart: Date,
         today: Date,
-        apple: AppleSnapshot = .empty,
+        apple: AppleSnapshot,
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> WeeklyReview {
         let start = calendar.startOfDay(for: weekStart)
         let week = range(forWeekStarting: start, calendar: calendar)
-        let items = buildAgendaItems(events: events, reminders: reminders, in: week, today: today)
 
         var completed: [AgendaItem] = []
         var open: [AgendaItem] = []
-        for item in items where week.contains(item.occurrence) {
-            guard case .reminder = item.kind else { continue }
-            if item.isCompleted { completed.append(item) } else { open.append(item) }
-        }
         for a in apple.reminders {
             let (reminder, source) = appleReminderValue(a, calendar: calendar)
             let date = a.isCompleted ? (a.completedAt ?? reminder.dueDate) : reminder.dueDate
