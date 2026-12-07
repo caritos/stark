@@ -37,7 +37,7 @@ struct FullMonthView: View {
     /// Height of one bar or line row.
     private static let rowHeight: CGFloat = 18
     private static let minCellHeight: CGFloat = 80
-    private static let weekdayLabels = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    private static let weekdayLabels = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 
     init(today: Date, selectedDate: Date, onSelectDate: @escaping (Date) -> Void) {
         self.today = today
@@ -57,7 +57,11 @@ struct FullMonthView: View {
                 let available = proxy.size.height - FloatingBottomBar.clearance
                 let cellHeight = max(Self.minCellHeight, floor(available / 6))
                 ScrollView(.vertical) {
-                    grid(days: days, layout: layout, cellHeight: cellHeight, width: proxy.size.width)
+                    HStack(alignment: .top, spacing: 0) {
+                        WeekNumberGutter(days: days, rowHeight: cellHeight, numberHeight: Self.numberBand)
+                        grid(days: days, layout: layout, cellHeight: cellHeight,
+                             width: proxy.size.width - WeekNumberGutter.width)
+                    }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .contentMargins(.bottom, FloatingBottomBar.clearance, for: .scrollContent)
@@ -218,6 +222,7 @@ struct FullMonthView: View {
                         .frame(maxWidth: .infinity, minHeight: 24)
                 }
             }
+            .padding(.leading, WeekNumberGutter.width)
             .accessibilityHidden(true)
             Rectangle().fill(Colors.monthOutline).frame(height: 2)
         }

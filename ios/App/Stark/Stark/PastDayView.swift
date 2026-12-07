@@ -174,7 +174,7 @@ struct PastDayView: View {
 }
 
 /// The numbers under a past day's title in the planner (moved from the old History screen):
-/// `2 DONE - 1 MISSED`, `3h planned - 2h done - 67%` (or `NO PLAN`) and the Sunday-Saturday
+/// `2 DONE - 1 MISSED`, `3h planned - 2h done - 67%` (or `NO PLAN`) and the Monday-Sunday
 /// week line, all computed by `DayHistory` in StarkKit.
 struct PastDayHeader: View {
     let history: DayHistory

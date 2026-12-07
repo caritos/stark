@@ -7,7 +7,7 @@ public struct MonthBar: Equatable, Sendable {
     public let title: String
     public let colorRGB: UInt32?
     public let isHoliday: Bool
-    /// Columns 0...6, Sunday first like `MonthGrid`.
+    /// Columns 0...6, Monday first like `MonthGrid`.
     public let startColumn: Int
     public let endColumn: Int
     public let lane: Int
@@ -43,7 +43,7 @@ public func monthLayout(items: [AgendaItem], month: YearMonth, rowCapacity: Int,
     gridLayout(items: items, days: MonthGrid.days(for: month), rowCapacity: rowCapacity, calendar: calendar)
 }
 
-/// `monthLayout` over any Sunday-first grid of whole weeks (`days.count` a multiple of 7, consecutive
+/// `monthLayout` over any Monday-first grid of whole weeks (`days.count` a multiple of 7, consecutive
 /// days), e.g. `MonthGrid.days(for:)` or `QuarterGrid.days(startingAt:)`. Returns one `MonthWeek`
 /// per row of 7; a trailing partial row is ignored.
 public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,

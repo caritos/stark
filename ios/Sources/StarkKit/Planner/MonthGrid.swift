@@ -24,15 +24,30 @@ public struct GridDay: Hashable, Sendable, Identifiable {
     public var date: Date { DateMath.date(from: iso) }
 }
 
-/// The cells of a Sunday-first month grid. Always 6 rows x 7 columns = 42 cells, so the grid (and
+/// Weeks run Monday to Sunday (ISO-8601) everywhere a week is shown.
+public enum WeekStart {
+    /// The column of `date` in a Monday-first week: 0 = Monday ... 6 = Sunday.
+    public static func column(of date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> Int {
+        (calendar.component(.weekday, from: date) + 5) % 7
+    }
+
+    /// Start of the Monday on or before `date`.
+    public static func monday(onOrBefore date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> Date {
+        let day = calendar.startOfDay(for: date)
+        let monday = calendar.date(byAdding: .day, value: -column(of: day, calendar: calendar), to: day) ?? day
+        return calendar.startOfDay(for: monday)
+    }
+}
+
+/// The cells of a Monday-first month grid. Always 6 rows x 7 columns = 42 cells, so the grid (and
 /// the agenda below it) never resizes as the user pages between months.
 public enum MonthGrid {
     public static let dayCount = 42
 
     public static func days(for month: YearMonth) -> [GridDay] {
-        // DateMath.weekday: 0 = Sunday ... 6 = Saturday, i.e. how many cells precede day 1.
-        let leading = DateMath.weekday(year: month.year, month0: month.month0, day: 1)
         let firstOfMonth = DateMath.isoDate(year: month.year, month0: month.month0, day: 1)
+        // The column of day 1, i.e. how many cells precede it.
+        let leading = WeekStart.column(of: DateMath.date(from: firstOfMonth))
         return (0..<dayCount).map { index in
             let c = DateMath.components(DateMath.addDays(firstOfMonth, index - leading))
             return GridDay(
@@ -44,12 +59,12 @@ public enum MonthGrid {
         }
     }
 
-    /// The seven cells of the Sunday-first week containing `date`. `isInMonth` is relative to
+    /// The seven cells of the Monday-first week containing `date`. `isInMonth` is relative to
     /// `date`'s own month, so the days of a neighbouring month in the same row are flagged.
     public static func weekRow(containing date: Date) -> [GridDay] {
         let iso = DateMath.isoDate(from: date)
         let c = DateMath.components(iso)
-        let weekday = DateMath.weekday(year: c.year, month0: c.month0, day: c.day)
+        let weekday = WeekStart.column(of: date)
         return (0..<7).map { index in
             let day = DateMath.components(DateMath.addDays(iso, index - weekday))
             return GridDay(
@@ -59,6 +74,11 @@ public enum MonthGrid {
                 isInMonth: day.year == c.year && day.month0 == c.month0
             )
         }
+    }
+
+    /// The ISO-8601 week number of a Monday-first row.
+    public static func weekNumber(of row: [GridDay]) -> Int {
+        Calendar(identifier: .iso8601).component(.weekOfYear, from: row[0].date)
     }
 
     /// The day `weeks` whole weeks from `date` (negative goes back), as local noon.

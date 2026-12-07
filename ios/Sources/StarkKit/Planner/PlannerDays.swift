@@ -14,16 +14,15 @@ public enum PlannerDays {
         return calendar.startOfDay(for: calendar.date(byAdding: .day, value: days, to: start) ?? start)
     }
 
-    /// What must be loaded for `day`: its Sunday-Saturday week widened by `AgendaWindow.loadRange`,
+    /// What must be loaded for `day`: its Monday-Sunday week widened by `AgendaWindow.loadRange`,
     /// and always `AgendaWindow.loadRange(around: day)` itself.
     public static func loadRange(for day: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> ClosedRange<Date> {
         let start = calendar.startOfDay(for: day)
-        let weekday = calendar.component(.weekday, from: start)
-        let sunday = calendar.date(byAdding: .day, value: -(weekday - 1), to: start) ?? start
-        let saturday = calendar.date(byAdding: .day, value: 6, to: sunday) ?? start
+        let monday = WeekStart.monday(onOrBefore: start, calendar: calendar)
+        let sunday = calendar.date(byAdding: .day, value: 6, to: monday) ?? start
         let own = AgendaWindow.loadRange(around: start, calendar: calendar)
-        let lower = min(AgendaWindow.loadRange(around: sunday, calendar: calendar).lowerBound, own.lowerBound)
-        let upper = max(AgendaWindow.loadRange(around: saturday, calendar: calendar).upperBound, own.upperBound)
+        let lower = min(AgendaWindow.loadRange(around: monday, calendar: calendar).lowerBound, own.lowerBound)
+        let upper = max(AgendaWindow.loadRange(around: sunday, calendar: calendar).upperBound, own.upperBound)
         return lower...upper
     }
 }

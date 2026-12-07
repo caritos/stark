@@ -1,16 +1,16 @@
 // ios/Sources/StarkKit/Planner/WeeklyReview.swift
 import Foundation
 
-/// A Sunday-to-Saturday look back (or ahead) at what got done and what is still open, from Apple
+/// A Monday-to-Sunday look back (or ahead) at what got done and what is still open, from Apple
 /// reminders.
 ///
 /// An open reminder is bucketed by its real due date, however old: one missed on Tuesday is still
 /// open for *Tuesday's* week. Known limitation: Apple keeps one current occurrence of a repeating
 /// reminder, so an unticked series is open only in that occurrence's week, not the later ones.
 public struct WeeklyReview: Equatable {
-    /// Start of the week's Sunday.
+    /// Start of the week's Monday.
     public let weekStart: Date
-    /// Start of Sunday through the last second of Saturday.
+    /// Start of Monday through the last second of Sunday.
     public let range: ClosedRange<Date>
     /// Reminders completed in the week; `occurrence` is the completion date.
     public let completed: [AgendaItem]
@@ -46,12 +46,11 @@ public struct WeeklyReview: Equatable {
     }
 
     /// The week to open on: last week on a Monday (reviewing the week just ended), otherwise the
-    /// current one. Returned as the start of that week's Sunday.
+    /// current one. Returned as the start of that week's Monday.
     public static func defaultWeekStart(today: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> Date {
         let day = calendar.startOfDay(for: today)
-        let weekday = calendar.component(.weekday, from: day) // 1 = Sunday ... 7 = Saturday
-        let sunday = calendar.date(byAdding: .day, value: -(weekday - 1), to: day)!
-        let start = weekday == 2 ? calendar.date(byAdding: .day, value: -7, to: sunday)! : sunday
+        let monday = WeekStart.monday(onOrBefore: day, calendar: calendar)
+        let start = monday == day ? calendar.date(byAdding: .day, value: -7, to: monday)! : monday
         return calendar.startOfDay(for: start)
     }
 

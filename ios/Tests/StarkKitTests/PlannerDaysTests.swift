@@ -34,8 +34,8 @@ struct PlannerDaysTests {
     @Test func loadRangeCoversWeekAndLookback() {
         let day = at(2026, 11, 4)
         let r = PlannerDays.loadRange(for: day)
-        #expect(r.lowerBound <= AgendaWindow.loadRange(around: at(2026, 11, 1)).lowerBound)
-        #expect(r.upperBound >= AgendaWindow.loadRange(around: at(2026, 11, 7)).upperBound)
+        #expect(r.lowerBound <= AgendaWindow.loadRange(around: at(2026, 11, 2)).lowerBound)
+        #expect(r.upperBound >= AgendaWindow.loadRange(around: at(2026, 11, 8)).upperBound)
         let own = AgendaWindow.loadRange(around: day)
         #expect(r.contains(own.lowerBound) && r.contains(own.upperBound))
         let far = at(2027, 12, 15)

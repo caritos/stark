@@ -166,6 +166,8 @@ mobile/                       ← Expo Router iOS app — DEPRECATED (2026-09-22
 
 **Testing and deploying** (the user prefers a real device — it's faster than a simulator boot and is the only place touch/hit-testing bugs show): `swift test` for StarkKit; `ios/App/deploy.sh` builds, installs and launches on the paired iPhone (installs over the App Store build's bundle id; their `todo.txt` is untouched). Only deploy a coherent, verified build. Items live in Apple's stores; to inspect the sidecar or the untouched old `.ics` backup, pull the container back with `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier com.caritos.todo-txt --source /Documents …` (or `--source "/Library/Application Support/Stark"`), read-only. On the simulator, `simctl` can build/install/launch/screenshot but cannot tap; **`idb ui tap` does work** (Maestro 2.0.2 failed to start its iOS driver on this setup). `idb_companion` prints the entire shell environment (tokens included) when invoked — always redirect its output and never paste it.
 
+**Weeks are Monday-first (2026-12-07):** use `WeekStart` for any week start; ISO week numbers show beside the calendar grids. Details in `docs/ios-feature-notes.md`.
+
 ## Key Invariants
 
 - `verbatimModuleSyntax: true` — use `import type` for all type-only imports (all layers).

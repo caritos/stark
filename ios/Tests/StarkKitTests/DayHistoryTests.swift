@@ -117,18 +117,18 @@ struct DayHistoryTests {
         #expect(!h.stats.hasPlan)
     }
 
-    @Test func weekStatsSumsSundayToSaturday() {
-        // Week of Sun Nov 1 - Sat Nov 7; today is Wed Nov 4, so Thu plans are ignored,
-        // and Sat Oct 31 belongs to the previous week.
-        let done = task("d", "D", due: at(2026, 11, 1), done: true)
+    @Test func weekStatsSumsMondayToSunday() {
+        // Week of Mon Nov 2 - Sun Nov 8; today is Wed Nov 4, so Thu plans are ignored,
+        // and Sun Nov 1 belongs to the previous week.
+        let done = task("d", "D", due: at(2026, 11, 2), done: true)
         let open = task("o", "O", due: at(2026, 11, 3))
         let future = task("f", "F", due: at(2026, 11, 5))
-        let prev = task("p", "P", due: at(2026, 10, 31))
+        let prev = task("p", "P", due: at(2026, 11, 1))
         let plans = [
-            plan("1", "d", occ: at(2026, 11, 1), start: at(2026, 11, 1, 9), minutes: 60),
+            plan("1", "d", occ: at(2026, 11, 2), start: at(2026, 11, 2, 9), minutes: 60),
             plan("2", "o", occ: at(2026, 11, 3), start: at(2026, 11, 3, 9), minutes: 30),
             plan("3", "f", occ: at(2026, 11, 5), start: at(2026, 11, 5, 9), minutes: 30),
-            plan("4", "p", occ: at(2026, 10, 31), start: at(2026, 10, 31, 9), minutes: 30),
+            plan("4", "p", occ: at(2026, 11, 1), start: at(2026, 11, 1, 9), minutes: 30),
         ]
         let s = DayHistory.weekStats(containing: at(2026, 11, 3), today: today, plans: plans,
                                      apple: AppleFixtures.snapshot(reminders: [done, open, future, prev]), calendar: cal)

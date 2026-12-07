@@ -68,7 +68,7 @@ struct GridDensityTests {
 
         let result = grid(events: events, reminders: reminders)
 
-        #expect(cells[0].iso == "2026-08-30")
+        #expect(cells[0].iso == "2026-08-31")
         #expect(result == [
             cells[0].iso: DayDensity(tasks: 1, events: 1),
             cells[cells.count - 1].iso: DayDensity(tasks: 1, events: 1),
@@ -87,7 +87,7 @@ struct GridDensityTests {
 
     @Test("an overdue reminder counts on today's cell even when today is a neighbouring-month cell")
     func overdueCountsOnTodayInNeighbourCell() {
-        // October 2026's grid runs Sep 27 - Nov 7, so 2026-09-30 is a September cell on it.
+        // October 2026's grid runs Sep 28 - Nov 8, so 2026-09-30 is a September cell on it.
         let october = YearMonth(year: 2026, month0: 9)
         let reminders = [reminder("r1", "2026-09-01")]
 

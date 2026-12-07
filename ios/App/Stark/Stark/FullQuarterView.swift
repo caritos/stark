@@ -4,7 +4,7 @@ import StarkKit
 
 /// The full-screen Quarter (Fantastical's Quarter view): a "Nov 2026 – Jan 2027" title (years in
 /// red) with chevrons, a SUN..SAT strip over a light-grey rule, and `QuarterGrid`'s 13 weeks
-/// (from the Sunday on or before the 1st of the displayed month) as short day cells.
+/// (from the Monday on or before the 1st of the displayed month) as short day cells.
 ///
 /// At this density nothing has text: all-day and multi-day events are thin colour bars across the
 /// row (holiday calendars lilac), timed events are dots in their calendar colour and reminders are
@@ -40,7 +40,7 @@ struct FullQuarterView: View {
     /// Width of the grey lines between months.
     private static let seamWidth: CGFloat = 2.5
     private static let gridTop = "quarterGridTop"
-    private static let weekdayLabels = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    private static let weekdayLabels = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
     /// Large enough that `gridLayout` never hides anything; the view clips to what fits.
     private static let unlimited = 1_000
 
@@ -64,7 +64,11 @@ struct FullQuarterView: View {
                 let cellHeight = max(Self.minCellHeight, floor(proxy.size.height / CGFloat(QuarterGrid.weekCount)))
                 ScrollViewReader { scroller in
                     ScrollView(.vertical) {
-                        grid(days: days, layout: layout, cellHeight: cellHeight, width: proxy.size.width)
+                        HStack(alignment: .top, spacing: 0) {
+                            WeekNumberGutter(days: days, rowHeight: cellHeight, numberHeight: Self.numberBand)
+                            grid(days: days, layout: layout, cellHeight: cellHeight,
+                                 width: proxy.size.width - WeekNumberGutter.width)
+                        }
                             .id(Self.gridTop)
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -229,6 +233,7 @@ struct FullQuarterView: View {
                         .frame(maxWidth: .infinity, minHeight: 24)
                 }
             }
+            .padding(.leading, WeekNumberGutter.width)
             .accessibilityHidden(true)
             Rectangle().fill(Colors.quarterSeam).frame(height: Self.seamWidth)
         }

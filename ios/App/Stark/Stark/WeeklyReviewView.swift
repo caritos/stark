@@ -2,7 +2,7 @@
 import SwiftUI
 import StarkKit
 
-/// One Sunday-Saturday week: what was done and what is still open. All the bucketing lives in
+/// One Monday-Sunday week: what was done and what is still open. All the bucketing lives in
 /// `WeeklyReview` (StarkKit); this view only pages between weeks and lays the result out. Opens on last week on a Monday, the current week otherwise.
 ///
 /// Apple reminders come from the overlay's snapshot. While the review is open it registers the

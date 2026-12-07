@@ -5,7 +5,7 @@ import StarkKit
 /// The year mode: a year title with chevrons, a scrolling two-column grid of the twelve
 /// mini-months, and the drag bar underneath (dragging it up, or tapping it, returns to month).
 ///
-/// Each mini-month is a Sunday-first 6 x 7 block of real dates (`MonthGrid.days`), neighbouring
+/// Each mini-month is a Monday-first 6 x 7 block of real dates (`MonthGrid.days`), neighbouring
 /// months' days dimmed and never tinted. A day with items is a rounded square tinted by
 /// `DayDensity.level` (1 / 2-3 / 4+ items): pale yellow, amber, salmon (`Colors.heat*`). Today is
 /// the solid accent square regardless of heat. One drag gesture per block maps the touch to a
@@ -31,7 +31,7 @@ struct YearView: View {
     private static let cellRadius: CGFloat = 6
     @State private var pressed: PressedCell?
     @State private var gridWidth: CGFloat = 0
-    private static let weekdayLabels = ["S", "M", "T", "W", "T", "F", "S"]
+    private static let weekdayLabels = ["M", "T", "W", "T", "F", "S", "S"]
     private let monthColumns = Array(repeating: GridItem(.flexible(), spacing: Spacing.md, alignment: .top), count: 2)
     private let dayColumns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
@@ -175,7 +175,7 @@ struct YearView: View {
     private func miniMonth(_ month0: Int, todayIso: String, density: [String: DayDensity]) -> some View {
         let cells = MonthGrid.days(for: YearMonth(year: year, month0: month0))
             .map { YearCell(month0: month0, day: $0) }
-        let todayWeekday = Calendar.current.component(.weekday, from: today) - 1
+        let todayWeekday = WeekStart.column(of: today)
         let showsToday = YearMonth(date: today) == YearMonth(year: year, month0: month0)
         let pressedIndex = pressed?.month0 == month0 ? pressed?.index : nil
         return VStack(spacing: 0) {

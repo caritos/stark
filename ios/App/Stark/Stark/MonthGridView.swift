@@ -2,7 +2,7 @@
 import SwiftUI
 import StarkKit
 
-/// Fixed-height, Sunday-first month grid, always 6 rows x 7 columns. The cells before day 1 and
+/// Fixed-height, Monday-first month grid, always 6 rows x 7 columns. The cells before day 1 and
 /// after the month's last day show the neighbouring months' real dates, dimmed
 /// (`Colors.textSecondary`), with their busyness marks; tapping one selects it and scrolls the
 /// agenda, but the grid stays on the visible month (only the chevrons page). Today is a filled
@@ -15,7 +15,7 @@ import StarkKit
 /// the grid can't disagree with the list. The block keeps its height on an empty day, and sits
 /// below the number's circle so the marks stay visible on today's filled cell.
 ///
-/// In `.week` mode (the collapsed state) the grid is one row: the Sunday-first week of
+/// In `.week` mode (the collapsed state) the grid is one row: the Monday-first week of
 /// `selectedDate`, drawn with the same cells. The title is the selected day's month and the
 /// chevrons step the selection by a week (through `onSelectDate`, so the agenda follows) instead
 /// of paging months. `visibleMonth` follows the selected day's month while in week mode and when
@@ -70,7 +70,7 @@ struct MonthGridView: View {
     /// The grid is always 6 full rows (42 cells), which keeps the grid and the agenda below it
     /// from resizing as the user pages between months.
     private static let maxRows = MonthGrid.dayCount / 7
-    private static let weekdayLabels = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    private static let weekdayLabels = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
     private static let dotSize: CGFloat = 4
     /// Fixed height of the dots/check block under each number.
     private static let markHeight: CGFloat = 8
@@ -96,6 +96,7 @@ struct MonthGridView: View {
                         .frame(maxWidth: .infinity, minHeight: 20)
                 }
             }
+            .padding(.leading, WeekNumberGutter.width)
 
             LazyVGrid(columns: columns, spacing: 0) {
                 // 42 cells (7 in week mode), each a real date (`GridDay` is Identifiable by its
@@ -122,6 +123,10 @@ struct MonthGridView: View {
                         .frame(height: Self.rowHeight)
                         .offset(y: Self.rowHeight * CGFloat(row))
                 }
+            }
+            .padding(.leading, WeekNumberGutter.width)
+            .overlay(alignment: .topLeading) {
+                WeekNumberGutter(days: cells, rowHeight: Self.rowHeight)
             }
             .clipped()
         }
@@ -172,7 +177,7 @@ struct MonthGridView: View {
         }
     }
 
-    private var todayWeekdayIndex: Int { Calendar.current.component(.weekday, from: today) - 1 }
+    private var todayWeekdayIndex: Int { WeekStart.column(of: today) }
 
     /// The grid row (0-based) holding the selected day, if it is in the visible grid.
     private func selectedRow(in cells: [GridDay], selectedIso: String) -> Int? {

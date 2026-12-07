@@ -10,7 +10,7 @@ struct WeeklyReviewAppleTests {
     func at(_ m: Int, _ d: Int, _ h: Int = 0) -> Date {
         cal.date(from: DateComponents(year: 2026, month: m, day: d, hour: h))!
     }
-    /// Week of Sunday Nov 1 2026.
+    /// Seven days from Nov 1 2026.
     var weekStart: Date { at(11, 1) }
 
     func apple(_ id: String, _ title: String, due: Date?, completedAt: Date? = nil) -> AppleReminder {

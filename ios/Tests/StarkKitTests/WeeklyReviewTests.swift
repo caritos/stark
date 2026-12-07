@@ -25,42 +25,42 @@ struct WeeklyReviewTests {
         return DateMath.isoDate(year: c.year!, month0: c.month! - 1, day: c.day!)
     }
 
-    // 2026-09-20 is a Sunday, 09-21 a Monday, 09-26 a Saturday.
+    // 2026-09-21 is a Monday, 09-27 a Sunday.
 
-    @Test("on a Monday the default week is last week (starting the previous Sunday)")
+    @Test("on a Monday the default week is last week (starting the previous Monday)")
     func defaultMonday() {
         let start = WeeklyReview.defaultWeekStart(today: dt("2026-09-21", hour: 9))
-        #expect(iso(start) == "2026-09-13")
+        #expect(iso(start) == "2026-09-14")
         #expect(start == cal.startOfDay(for: start))
     }
 
-    @Test("on a Sunday the default week is the week starting that day")
+    @Test("on a Sunday the default week is the week ending that day")
     func defaultSunday() {
-        #expect(iso(WeeklyReview.defaultWeekStart(today: dt("2026-09-20", hour: 23))) == "2026-09-20")
+        #expect(iso(WeeklyReview.defaultWeekStart(today: dt("2026-09-27", hour: 23))) == "2026-09-21")
     }
 
     @Test("on a Saturday the default week is the current week")
     func defaultSaturday() {
-        #expect(iso(WeeklyReview.defaultWeekStart(today: dt("2026-09-26", hour: 1))) == "2026-09-20")
+        #expect(iso(WeeklyReview.defaultWeekStart(today: dt("2026-09-26", hour: 1))) == "2026-09-21")
     }
 
     @Test("on a Tuesday the default week is the current week")
     func defaultTuesday() {
-        #expect(iso(WeeklyReview.defaultWeekStart(today: dt("2026-09-22"))) == "2026-09-20")
+        #expect(iso(WeeklyReview.defaultWeekStart(today: dt("2026-09-22"))) == "2026-09-21")
     }
 
     @Test("default week across the fall-back DST week (New York, 2026-11-01)")
     func defaultDST() {
         let ny = newYork()
-        // Monday 2026-11-02 -> last week, starting Sunday 10-25.
+        // Monday 2026-11-02 -> last week, starting Monday 10-26.
         let monday = WeeklyReview.defaultWeekStart(today: dt("2026-11-02", hour: 8, calendar: ny), calendar: ny)
-        #expect(iso(monday, calendar: ny) == "2026-10-25")
+        #expect(iso(monday, calendar: ny) == "2026-10-26")
         let wednesday = WeeklyReview.defaultWeekStart(today: dt("2026-11-04", hour: 8, calendar: ny), calendar: ny)
-        #expect(iso(wednesday, calendar: ny) == "2026-11-01")
+        #expect(iso(wednesday, calendar: ny) == "2026-11-02")
         #expect(wednesday == ny.startOfDay(for: wednesday))
     }
 
-    @Test("range runs from start of Sunday to the last second of Saturday")
+    @Test("range runs seven days from the start day")
     func rangeBounds() {
         let start = dt("2026-09-20", hour: 0)
         let range = WeeklyReview.range(forWeekStarting: start)
@@ -70,7 +70,7 @@ struct WeeklyReviewTests {
         #expect(!range.contains(dt("2026-09-27", hour: 0)))
     }
 
-    @Test("range in a DST fall-back week is 7 calendar days (169 hours) and ends on Saturday")
+    @Test("range in a DST fall-back week is 7 calendar days (169 hours) and spans seven days")
     func rangeDST() {
         let ny = newYork()
         let start = dt("2026-11-01", hour: 0, calendar: ny)
@@ -79,7 +79,7 @@ struct WeeklyReviewTests {
         #expect(ny.startOfDay(for: range.upperBound.addingTimeInterval(1)) == dt("2026-11-08", hour: 0, calendar: ny))
     }
 
-    @Test("range in a DST spring-forward week ends on Saturday")
+    @Test("range in a DST spring-forward week spans seven days")
     func rangeSpringForward() {
         let ny = newYork()
         let start = dt("2026-03-08", hour: 0, calendar: ny)
@@ -129,7 +129,7 @@ struct WeeklyReviewTests {
         #expect(s.open.map(\.title) == ["Open"])
     }
 
-    @Test("a week boundary: Saturday 23:59 is in, next Sunday 00:00 is out")
+    @Test("a week boundary: the seventh day 23:59 is in, the eighth 00:00 is out")
     func boundaries() {
         let s = summary(reminders: [
             open("a", "In", due: dt("2026-09-26", hour: 23, minute: 59)),

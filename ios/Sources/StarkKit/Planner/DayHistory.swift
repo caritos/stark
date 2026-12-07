@@ -73,7 +73,7 @@ public struct DayHistory {
                           done: done, open: open, stats: stats(done: done, open: open))
     }
 
-    /// Totals for the Sunday-Saturday week containing `day` (Weekly Review's week); days after
+    /// Totals for the Monday-Sunday week containing `day` (Weekly Review's week); days after
     /// `today` are ignored. `plans` / `apple` as in `make` (the caller passes the whole week's
     /// sidecar blocks).
     public static func weekStats(
@@ -81,9 +81,8 @@ public struct DayHistory {
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> Stats {
         let dayStart = calendar.startOfDay(for: day)
-        let weekday = calendar.component(.weekday, from: dayStart) // 1 = Sunday
-        let sunday = calendar.date(byAdding: .day, value: -(weekday - 1), to: dayStart)!
-        let week = WeeklyReview.range(forWeekStarting: sunday, calendar: calendar)
+        let monday = WeekStart.monday(onOrBefore: dayStart, calendar: calendar)
+        let week = WeeklyReview.range(forWeekStarting: monday, calendar: calendar)
         let cutoff = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: today)!)
         let inWeek = plans.filter { week.contains($0.start) && $0.start < cutoff }
         let (done, open) = classify(inWeek, apple: apple, calendar: calendar)

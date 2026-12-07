@@ -3,7 +3,7 @@ import SwiftUI
 import StarkKit
 
 /// The full-screen Week (Fantastical's Week view): a "November 2026" title (year in red, the month
-/// of the week's Wednesday) with chevrons, seven columns from the Sunday on or before the selected
+/// of the week's Thursday) with chevrons, seven columns from the Monday on or before the selected
 /// day, each headed by its caps weekday and day number (today: red weekday, blue circle, pale blue
 /// column), an all-day strip, then the shared scrolling 24-hour `HourGrid` with column hairlines,
 /// the timed blocks per column and, in a week holding today, the red now-line across with its dot
@@ -20,7 +20,7 @@ struct FullWeekView: View {
     @Environment(WeatherModel.self) private var weather
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
-    /// Start of the week's Sunday.
+    /// Start of the week's Monday.
     @State private var weekStart: Date
     @State private var snapshot: LayoutSnapshot?
     let today: Date
@@ -29,7 +29,7 @@ struct FullWeekView: View {
 
     private typealias M = HourGridMetrics
     private static let calendar = Calendar(identifier: .gregorian)
-    private static let weekdayLabels = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    private static let weekdayLabels = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
     /// All-day rows before a column's strip ends in "+N".
     private static let visibleChipRows = 3
     /// Under this column width a block shows its title only.
@@ -40,15 +40,7 @@ struct FullWeekView: View {
         self.today = today
         self.onSelectDate = onSelectDate
         self.onOpenItem = onOpenItem
-        _weekStart = State(initialValue: Self.sunday(onOrBefore: selectedDate))
-    }
-
-    /// Start of the Sunday on or before `date` (the grids' week start).
-    nonisolated static func sunday(onOrBefore date: Date) -> Date {
-        let calendar = Calendar(identifier: .gregorian)
-        let start = calendar.startOfDay(for: date)
-        let weekday = calendar.component(.weekday, from: start)  // 1 = Sunday
-        return calendar.date(byAdding: .day, value: -(weekday - 1), to: start) ?? start
+        _weekStart = State(initialValue: WeekStart.monday(onOrBefore: selectedDate))
     }
 
     nonisolated static func days(from weekStart: Date) -> [Date] {
@@ -112,8 +104,8 @@ struct FullWeekView: View {
         }
         // The day rolled over while Week showed the old today's week: follow it.
         .onChange(of: today) { oldToday, newToday in
-            guard Self.sunday(onOrBefore: oldToday) == weekStart else { return }
-            weekStart = Self.sunday(onOrBefore: newToday)
+            guard WeekStart.monday(onOrBefore: oldToday) == weekStart else { return }
+            weekStart = WeekStart.monday(onOrBefore: newToday)
         }
         .task(id: layoutInputs) {
             try? await Task.sleep(for: .milliseconds(120))
@@ -141,7 +133,7 @@ struct FullWeekView: View {
 
     private struct LayoutSnapshot {
         let weekStart: Date
-        /// One timeline per column, Sunday first.
+        /// One timeline per column, Monday first.
         let columns: [DayTimeline]
         /// The agenda rows behind the blocks and chips, by column then id, for the detail sheet.
         let items: [[String: AgendaItem]]
@@ -153,7 +145,7 @@ struct FullWeekView: View {
                      apple: overlay.snapshot)
     }
 
-    /// The seven days, from Sunday's start to Saturday's last second.
+    /// The seven days, from Monday's start to Sunday's last second.
     nonisolated static func range(for weekStart: Date) -> ClosedRange<Date> {
         let calendar = Calendar(identifier: .gregorian)
         let start = calendar.startOfDay(for: weekStart)
@@ -205,18 +197,18 @@ struct FullWeekView: View {
 
     // MARK: - Header
 
-    /// "November 2026": the month of the week's Wednesday, so a week split across two months is
+    /// "November 2026": the month of the week's Thursday, so a week split across two months is
     /// named after the one holding most of it.
     private var titleText: Text {
-        let wednesday = Self.calendar.date(byAdding: .day, value: 3, to: weekStart) ?? weekStart
-        let year = Self.calendar.component(.year, from: wednesday)
-        return Text(AgendaFormat.monthName(wednesday) + " ").foregroundColor(Colors.text)
+        let thursday = Self.calendar.date(byAdding: .day, value: 3, to: weekStart) ?? weekStart
+        let year = Self.calendar.component(.year, from: thursday)
+        return Text(AgendaFormat.monthName(thursday) + " ").foregroundColor(Colors.text)
             + Text(String(year)).foregroundColor(Colors.yearRed)
     }
 
     private var header: some View {
         HStack(spacing: 0) {
-            Button { weekStart = Self.sunday(onOrBefore: today) } label: {
+            Button { weekStart = WeekStart.monday(onOrBefore: today) } label: {
                 titleText
                     .font(Fonts.mono(30, weight: .bold))
                     .lineLimit(1)
@@ -259,7 +251,8 @@ struct FullWeekView: View {
         let forecasts = days.map { weather.forecast(on: $0) }
         let showsForecast = !typeSize.isAccessibilitySize && forecasts.contains(where: { $0 != nil })
         HStack(spacing: 0) {
-            Color.clear.frame(width: M.labelWidth, height: 1)
+            WeekNumberLabel(number: MonthGrid.weekNumber(of: MonthGrid.weekRow(containing: weekStart)))
+                .frame(width: M.labelWidth)
             ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                 let isToday = index == todayColumn
                 Button { onSelectDate(day) } label: {

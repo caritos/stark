@@ -14,7 +14,7 @@ public struct QuarterSeam: Equatable, Sendable {
     }
 }
 
-/// The cells of the full-screen Quarter: 13 Sunday-first weeks starting at the Sunday on or before
+/// The cells of the full-screen Quarter: 13 Monday-first weeks starting at the Monday on or before
 /// the 1st of the displayed month (Fantastical's "Start Quarter View On: First Week of Month").
 /// Every cell counts as in range (`isInMonth` is true): the quarter has no dimmed days.
 public enum QuarterGrid {
@@ -22,8 +22,8 @@ public enum QuarterGrid {
     public static let dayCount = weekCount * 7
 
     public static func days(startingAt month: YearMonth) -> [GridDay] {
-        let leading = DateMath.weekday(year: month.year, month0: month.month0, day: 1)
         let firstOfMonth = DateMath.isoDate(year: month.year, month0: month.month0, day: 1)
+        let leading = WeekStart.column(of: DateMath.date(from: firstOfMonth))
         return (0..<dayCount).map { index in
             let c = DateMath.components(DateMath.addDays(firstOfMonth, index - leading))
             return GridDay(year: c.year, month0: c.month0, day: c.day, isInMonth: true)
@@ -63,7 +63,7 @@ public enum QuarterGrid {
         return "\(shortMonth(day.month0)) 1"
     }
 
-    /// Month-boundary edges of the cell at `index` in a Sunday-first grid of `days`.
+    /// Month-boundary edges of the cell at `index` in a Monday-first grid of `days`.
     public static func seam(at index: Int, in days: [GridDay]) -> QuarterSeam {
         guard days.indices.contains(index) else { return QuarterSeam(top: false, leading: false) }
         func differs(_ other: Int) -> Bool {
