@@ -14,6 +14,8 @@ struct WeeklyReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var weekStart: Date
     @State private var selectedItem: AgendaItem?
+    /// The week whose fetch returned without covering it.
+    @State private var failedWeek: Date?
     private let today: Date
 
     init(today: Date = Date()) {
@@ -22,7 +24,12 @@ struct WeeklyReviewView: View {
     }
 
     private var review: WeeklyReview {
-        WeeklyReview.summary(weekStarting: weekStart, apple: overlay.snapshot)
+        WeeklyReview.summary(weekStarting: weekStart, apple: overlay.snapshot, today: today)
+    }
+
+    /// Until the week's fetch lands there is nothing true to count.
+    private var isLoaded: Bool {
+        WeeklyReview.isLoaded(weekStarting: weekStart, fetched: overlay.fetchedRange)
     }
 
     var body: some View {
@@ -34,8 +41,10 @@ struct WeeklyReviewView: View {
                         .listRowBackground(Colors.background)
                         .listRowSeparator(.hidden)
                 }
-                section("Completed", items: review.completed, empty: "Nothing completed this week.")
-                section("Still open", items: review.open, empty: "Nothing left open.")
+                if isLoaded {
+                    section("Completed", items: review.completed, empty: "Nothing completed this week.")
+                    section("Still open", items: review.open, empty: "Nothing left open.")
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -63,14 +72,17 @@ struct WeeklyReviewView: View {
                             .frame(width: 40, height: 40)
                     }
                     .accessibilityLabel("Share weekly review")
+                    .disabled(!isLoaded)
                 }
             }
             .sheet(item: $selectedItem) { item in AgendaItemDetailSheet(item: item) }
         }
         .tint(Colors.accent)
         .task(id: weekStart) {
+            failedWeek = nil
             await overlay.reload(for: .weeklyReview, display: WeeklyReview.range(forWeekStarting: weekStart),
                                  today: today)
+            if !Task.isCancelled, !isLoaded { failedWeek = weekStart }
         }
         .onDisappear {
             Task { await overlay.reload(for: .weeklyReview, display: nil, today: Date()) }
@@ -92,7 +104,7 @@ struct WeeklyReviewView: View {
                     weekStart = WeeklyReview.weekStart(after: weekStart)
                 }
             }
-            Text(review.countsLabel)
+            Text(isLoaded ? review.countsLabel : failedWeek == weekStart ? "Couldn't load this week." : "Loading…")
                 .font(Fonts.mono(13))
                 .foregroundStyle(Colors.accent)
         }

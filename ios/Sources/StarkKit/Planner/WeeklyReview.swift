@@ -70,17 +70,26 @@ public struct WeeklyReview: Equatable {
         return first...dayAfterLast.addingTimeInterval(-1)
     }
 
+    /// Whether the fetched events range covers the week, so its counts mean something.
+    public static func isLoaded(weekStarting weekStart: Date, fetched: ClosedRange<Date>?,
+                                calendar: Calendar = Calendar(identifier: .gregorian)) -> Bool {
+        guard let fetched else { return false }
+        let week = range(forWeekStarting: weekStart, calendar: calendar)
+        return fetched.lowerBound <= week.lowerBound && fetched.upperBound >= week.upperBound
+    }
+
     /// Read only from what Apple keeps (write-through spec Decision 1, spike (a)):
     /// - a completed reminder counts in the week of its COMPLETION date (`completedAt`, or its due
     ///   date when Apple gave none), and that is its row's `occurrence`. Apple leaves a completed
     ///   copy per completion of a repeating reminder, so those count like one-offs;
-    /// - an open dated reminder is open when its current due date is in the week. Review rows are
-    ///   never marked overdue;
+    /// - an open dated reminder is open when its current due date is in the week, and is overdue
+    ///   when that day is before `today`;
     /// - nothing is derived from a series having moved on (no invented completions), undated
     ///   reminders are in no week, and events add nothing.
     public static func summary(
         weekStarting weekStart: Date,
         apple: AppleSnapshot,
+        today: Date = Date(),
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> WeeklyReview {
         let start = calendar.startOfDay(for: weekStart)
@@ -93,7 +102,8 @@ public struct WeeklyReview: Equatable {
             let date = a.isCompleted ? (a.completedAt ?? reminder.dueDate) : reminder.dueDate
             guard let date, week.contains(date) else { continue }
             let row = AgendaItem(kind: .reminder(reminder), occurrence: date, displayDate: date,
-                                 isOverdue: false, appleSource: source)
+                                 isOverdue: !a.isCompleted && calendar.startOfDay(for: date) < calendar.startOfDay(for: today),
+                                 appleSource: source)
             if a.isCompleted { completed.append(row) } else { open.append(row) }
         }
         let byOccurrence: (AgendaItem, AgendaItem) -> Bool = {

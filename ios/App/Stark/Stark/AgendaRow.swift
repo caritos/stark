@@ -258,10 +258,11 @@ struct AgendaRowView: View {
         switch item.kind {
         case .event(let event):
             if event.isAllDay { return ("All day", false) }
-            // `item.occurrence` is this occurrence's start; the master's `end` belongs to its
-            // first instance, so carry the master's duration over to this occurrence.
-            let end = event.end.map { item.occurrence.addingTimeInterval($0.timeIntervalSince(event.start)) }
-            return (AgendaFormat.eventTimeRange(start: item.occurrence, end: end), false)
+            switch item.eventRowSpan() {
+            case .until(let end): return ("Until \(AgendaFormat.time(end))", false)
+            case .from(let start, let end): return (AgendaFormat.eventTimeRange(start: start, end: end), false)
+            case nil: return nil
+            }
         case .reminder:
             if item.isOverdue {
                 var text = AgendaFormat.overdueLabel(item.occurrence)

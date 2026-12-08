@@ -148,7 +148,7 @@ struct WeeklyReviewTests {
         #expect(past.open.first?.occurrence == dt("2026-09-22"))
         #expect(past.open.first?.displayDate == dt("2026-09-22"))
         // Review rows are never marked overdue or pinned to today.
-        #expect(past.open.first?.isOverdue == false)
+        #expect(past.open.first?.isOverdue == true)
         let later = summary(reminders: [missed], week: "2026-10-04")
         #expect(later.open.isEmpty)
     }

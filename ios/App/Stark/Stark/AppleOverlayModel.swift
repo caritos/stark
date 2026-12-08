@@ -36,6 +36,8 @@ final class AppleOverlayModel {
     }
     /// The filtered items for the agenda; empty unless access is granted.
     private(set) var snapshot = AppleSnapshot(events: [], reminders: [])
+    /// The events range of the last applied fetch; nil before one lands.
+    private(set) var fetchedRange: ClosedRange<Date>?
     /// Whether the first fetch after launch (or after access was granted) has finished, landed,
     /// failed or timed out: until then the agenda shows a loading state instead of empty days.
     /// `firstLoad.problem` says why the calendar may look empty (`FirstLoadTracker`).
@@ -154,6 +156,7 @@ final class AppleOverlayModel {
         let empty = AppleSnapshot(events: [], reminders: [])
         if fetched != empty { fetched = empty }
         if snapshot != empty { snapshot = empty }
+        if fetchedRange != nil { fetchedRange = nil }
     }
 
     func setShown(_ id: String, _ shown: Bool) {
@@ -214,6 +217,7 @@ final class AppleOverlayModel {
             apply: { [weak self] result in
                 self?.fetched = result
                 self?.applySelection()
+                if self?.fetchedRange != display { self?.fetchedRange = display }
                 self?.firstLoadTracker.fetchLanded()
             },
             failed: { [weak self] error in
