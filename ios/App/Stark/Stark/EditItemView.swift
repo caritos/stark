@@ -326,9 +326,7 @@ struct EditItemView: View {
 
     /// Remove This Occurrence, for recurring events only.
     private var showsRemoveOccurrence: Bool {
-        guard case .event = item.kind else { return false }
-        // An Apple repeat Stark can't represent is still a series (`ItemDeletePrompt.isSeries`).
-        return ItemDeletePrompt.isSeries(isRecurring: item.isRecurring, details: details)
+        ItemDeletePrompt.offersRemoveOccurrence(item, details: details)
     }
 
     private var deleteMessage: String {

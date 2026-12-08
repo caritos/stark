@@ -36,6 +36,11 @@ public struct AgendaFirstLoad: Equatable, Sendable {
         problem = message
     }
 
+    /// Rewords the problem on screen; nothing if a different one (or none) shows.
+    public mutating func replaceProblem(_ old: String, with new: String) {
+        if problem == old { problem = new }
+    }
+
     public mutating func dismissProblem() {
         problem = nil
     }

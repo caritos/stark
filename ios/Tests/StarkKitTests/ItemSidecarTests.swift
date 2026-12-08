@@ -182,6 +182,20 @@ struct ItemSidecarTests {
         #expect(try await s.load().externalIDs["Y"] == "EXT-Z")
     }
 
+    @Test("remap compares days in the sidecar's time zone, not UTC")
+    func remapOutsideUTC() async throws {
+        let s = ItemSidecar(fileURL: tempFile(), calendar: ny)
+        // 18:00 and 20:00 New York on the 16th are the 16th and 17th in UTC: one local day.
+        let older = EventOutcomeRecord(date: nyDate(16, 18, 0), outcome: .attended)
+        let newer = EventOutcomeRecord(date: nyDate(16, 20, 0), outcome: .skipped)
+        try await s.update { $0.outcomes = [
+            OutcomeEntry(identifier: "NEW", externalID: nil, record: older),
+            OutcomeEntry(identifier: "OLD", externalID: nil, record: newer),
+        ] }
+        try await s.remap(oldID: "OLD", newID: "NEW")
+        #expect(try await s.load().outcomes.map(\.record) == [newer])
+    }
+
     @Test("encoding is deterministic and the outcome shape is readable")
     func deterministicBytes() async throws {
         let url = tempFile()
@@ -264,6 +278,15 @@ struct ItemSidecarTests {
         try FileManager.default.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: src, to: dst)
         return dst
+    }
+
+    @Test("saving the v1 fixture writes exactly these bytes")
+    func savedBytesArePinned() async throws {
+        let url = try copyFixture()
+        try await sidecar(url).update { _ in }
+        let expected = #"{"externalIDs":{"apple-rem-1":"ext-rem-1","apple-rem-2":"ext-rem-2"},"importLedger":{},"outcomes":[{"externalID":"ext-evt-1","identifier":"apple-evt-1","record":{"date":"2027-01-15T08:00:00Z","outcome":"attended","recordedAt":"2027-01-15T08:00:00Z"}}],"plans":[{"id":"blk-1","minutes":30,"occurrence":"2027-01-15T08:00:00Z","reminderID":"apple-rem-1","start":"2027-01-15T09:00:00Z"}],"version":2}"#
+        let saved = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        #expect(saved == expected)
     }
 
     @Test("importLedger and importedAt round-trip unchanged through update; a stray bridgeLedger is dropped")

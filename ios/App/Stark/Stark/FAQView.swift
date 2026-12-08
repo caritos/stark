@@ -30,7 +30,8 @@ struct FAQView: View {
             device, with any attended or skipped marks saved on Apple events by earlier versions \
             and a record of which of Stark's older items the one-time import copied into Apple. \
             It holds Apple's item identifiers, plans and marks, not copies of your events or \
-            reminders, and Stark never sends it anywhere. The day export (today and \
+            reminders, and Stark never sends it anywhere; like other app data it is part of your \
+            device backup (iCloud or computer). The day export (today and \
             yesterday) and the Weekly Review share include the Apple items they show.
             """
         ),

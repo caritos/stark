@@ -10,6 +10,13 @@ public enum ItemDeletePrompt {
         isRecurring || details?.hasUnrepresentableRepeat == true
     }
 
+    /// The edit sheet's Remove This Occurrence: recurring events only (Apple Reminders can't skip
+    /// one occurrence).
+    public static func offersRemoveOccurrence(_ item: AgendaItem, details: ItemDetails?) -> Bool {
+        guard case .event = item.kind else { return false }
+        return isSeries(isRecurring: item.isRecurring, details: details)
+    }
+
     /// `appleApp` is "Calendar" or "Reminders" for an Apple item, nil when the row has no
     /// Apple source (plain wording). An event
     /// the owner organises with invitees adds that they may be notified (deleting it in Apple can

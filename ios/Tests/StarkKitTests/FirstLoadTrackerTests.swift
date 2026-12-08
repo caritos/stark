@@ -44,6 +44,15 @@ private actor HeldFetch {
 @MainActor
 @Suite("FirstLoadTracker")
 struct FirstLoadTrackerTests {
+    @Test("a failure after the timeout stops saying it is only slow")
+    func failureAfterTimeout() {
+        let (tracker, timers) = make()
+        tracker.fetchStarted()
+        timers.fire(0)
+        tracker.fetchFailed()
+        #expect(tracker.state.problem == FirstLoadTracker.failedMessage)
+    }
+
     private func make() -> (FirstLoadTracker, ManualTimers) {
         let timers = ManualTimers()
         return (FirstLoadTracker(schedule: timers.schedule), timers)
@@ -112,14 +121,6 @@ struct FirstLoadTrackerTests {
         #expect(tracker.state.problem == nil)
     }
 
-    @Test func aFailureAfterTheTimeoutKeepsTheMessage() {
-        let (tracker, timers) = make()
-        tracker.fetchStarted()
-        timers.fire(0)
-        tracker.fetchFailed()
-        #expect(tracker.state.problem == FirstLoadTracker.timeoutMessage)
-    }
-
     @Test func noTimeoutIsArmedOnceTheFirstLoadFinished() {
         let (tracker, timers) = make()
         tracker.fetchStarted()
@@ -160,6 +161,6 @@ struct FirstLoadTrackerTests {
         tracker.fetchFailed()
         tracker.fetchLanded()
         tracker.fetchLanded()
-        #expect(changes.map(\.problem) == [FirstLoadTracker.timeoutMessage, nil])
+        #expect(changes.map(\.problem) == [FirstLoadTracker.timeoutMessage, FirstLoadTracker.failedMessage, nil])
     }
 }

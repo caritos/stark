@@ -11,6 +11,8 @@ import Foundation
 public final class FirstLoadTracker {
     public static let timeoutMessage = "Calendar and Reminders are taking longer than expected."
 
+    public static let failedMessage = "Calendar and Reminders could not be loaded."
+
     public private(set) var state = AgendaFirstLoad() {
         didSet { if state != oldValue { onChange?(state) } }
     }
@@ -50,10 +52,11 @@ public final class FirstLoadTracker {
     }
 
     /// The newest fetch failed: the wait is over (the previous snapshot stays); a timeout message
-    /// already shown stays, since the data still has not arrived.
+    /// already shown becomes `failedMessage`, since the data is not just slow.
     public func fetchFailed() {
         cancelTimeout()
         state.fetchFinished()
+        state.replaceProblem(Self.timeoutMessage, with: Self.failedMessage)
     }
 
     /// Access went away (the access screen shows instead): stop the timer without ending the wait.
