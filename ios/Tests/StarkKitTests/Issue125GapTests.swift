@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import StarkKit
 
-@Suite("#125 test gaps")
+@Suite("Issue 125 test gaps")
 struct Issue125GapTests {
     private let today = AppleFixtures.defaultStart
 

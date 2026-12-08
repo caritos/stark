@@ -2,6 +2,12 @@
 
 Moved out of CLAUDE.md on 2026-12-02 (it was 156k chars, over the 150k limit). Content unchanged, original order. Add new dated logs here, not in CLAUDE.md.
 
+## Leftovers from #124 (2026-12-08, issue #125)
+
+- **Done**: multi-day event rows show the real end (last day reads "Until 11:00 AM"); Weekly Review marks open past-due rows overdue and shows "Loading..." until its week is fetched; a day tapped outside the window moves after 2 s even if the fetch hangs; test gaps closed; a failed first load says so; in-app FAQ says the sidecar is in the device backup; `AgendaItem.appleSource` non-optional; the `todo.txt` to `.ics` converter deleted.
+- **Not yet verified on device**: all of the above (tests and builds only).
+- **Open**: Search taps (no reproduction); timeout timer may flash after backgrounding; web phrase guard can misfire on rewording; VoiceOver says "read only" on editable rows (`AgendaRow.accessibilitySummary`).
+
 ## Engines slimmed to Apple-only inputs (2026-12-05, issue #124)
 
 - **What**: plan `docs/superpowers/plans/2026-12-05-slim-engines-apple-only.md`, ledger `.superpowers/sdd/2026-12-05-slim-engines-apple-only/progress.md`, branch `worktree-slim-engines-124` (ef4eb26..ff50801 plus this docs commit). The engines (agenda merge, plans, densities, month/quarter layout, timelines, planner, day history, Weekly Review, Search, tag suggestions) take the Apple snapshot and plans only; the always-empty local `events:`/`reminders:` inputs, `buildAgendaItems`, `dayDensity`, `PlannerPlans`, `OccurrenceExpander.expand(reminder:)`, `Reminder.seriesID`, `AppleOverlayModel.isEnabled`, `SheetErrorBanner.isNotice`, `ItemSidecar.planBlocks(for:externalID:)`, the synchronous `PendingCompletions(commit:)` init, `mergeAppleItems`' base list and `WeeklyReview.summary`'s `today:` are gone. Attended/skipped marks are **retired** (owner's decision): `setEventOutcome`/`eventOutcome`, `AgendaItem.outcome`, `EventOutcomeActions` and the planner's skip filter removed; marks saved earlier stay in the sidecar unchanged. Visible changes, all intended: a 15 s first-load timeout banner ("Calendar and Reminders are taking longer than expected."), the main error message repeated at the top of Search and Weekly Review, two in-app/web FAQ paragraphs (what the sidecar keeps; what happened to the marks). Also: a superseded fetch's failure no longer ends the first-load wait; a plan block id counts once in the planner and day history.
