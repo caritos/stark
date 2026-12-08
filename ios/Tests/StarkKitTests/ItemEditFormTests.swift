@@ -122,7 +122,7 @@ struct ItemEditFormTests {
     func formFromRow() {
         let reminder = Reminder(id: "r1", title: "Milk")
         let item = AgendaItem(kind: .reminder(reminder), occurrence: local(16, 12), displayDate: local(16, 12),
-                              isOverdue: false)
+                              isOverdue: false, appleSource: AppleFixtures.reminderSource)
         let form = ItemEditForm(item: item)
         #expect(form.title == "Milk")
         #expect(form.date == local(16, 12))

@@ -24,10 +24,10 @@ public struct AgendaItem: Identifiable, Equatable {
     /// Where the row came from; every row the app builds has one. The row is editable through
     /// `ItemRouter` unless its calendar is not writable or the event is invitee-only.
     /// Not part of `id`.
-    public let appleSource: AppleSource?
+    public let appleSource: AppleSource
 
     public init(kind: Kind, occurrence: Date, displayDate: Date, isOverdue: Bool, plan: PlanBlock? = nil,
-                appleSource: AppleSource? = nil) {
+                appleSource: AppleSource) {
         self.kind = kind
         self.occurrence = occurrence
         self.displayDate = displayDate
@@ -78,7 +78,7 @@ public struct AgendaItem: Identifiable, Equatable {
     /// The row draws the repeat glyph: a row carrying a stored repeat rule (`withStoredItem`), or a
     /// repeating Apple reminder (whose synthetic `Reminder` has no recurrence; the flag is on
     /// `appleSource`).
-    public var showsRepeatGlyph: Bool { isRecurring || appleSource?.isRecurringSeries == true }
+    public var showsRepeatGlyph: Bool { isRecurring || appleSource.isRecurringSeries == true }
 
     /// Reminders only: the priority level shown as `!` marks on the row. `.none` for events and
     /// for reminders without a priority.

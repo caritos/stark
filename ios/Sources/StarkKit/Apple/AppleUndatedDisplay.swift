@@ -3,14 +3,13 @@ import Foundation
 
 /// Undated Apple reminders (spec Decision 3) carry a sentinel occurrence (`.distantPast` in
 /// Search, `.distantFuture` in the planner) so they sort and key stably; that date must never be
-/// shown ("12/31/01", "Dec 31, 1"). A row without an Apple source is left to the caller's
-/// formatting.
+/// shown ("12/31/01", "Dec 31, 1").
 extension AgendaItem {
     public static let noDateText = "No date"
 
     /// An Apple reminder row with no due date.
     public var isUndatedApple: Bool {
-        guard appleSource != nil, case .reminder(let reminder) = kind else { return false }
+        guard case .reminder(let reminder) = kind else { return false }
         return reminder.dueDate == nil
     }
 

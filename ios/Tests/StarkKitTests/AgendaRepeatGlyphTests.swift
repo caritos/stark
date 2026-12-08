@@ -28,7 +28,7 @@ struct AgendaRepeatGlyphTests {
 
     @Test func localRecurringItemStillDoes() {
         let reminder = Reminder(id: "l1", title: "Local", dueDate: today, recurrence: RecurrenceRule(frequency: .daily))
-        let item = AgendaItem(kind: .reminder(reminder), occurrence: today, displayDate: today, isOverdue: false)
+        let item = AgendaItem(kind: .reminder(reminder), occurrence: today, displayDate: today, isOverdue: false, appleSource: AppleFixtures.reminderSource)
         #expect(item.showsRepeatGlyph)
     }
 }

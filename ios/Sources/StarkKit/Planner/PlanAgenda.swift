@@ -61,12 +61,9 @@ public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
         changed = true
     }
     // Open dated Apple reminders as synthetic one-offs, with their source.
-    var appleSources: [String: AppleSource] = [:]
-    var lookup: [Reminder] = []
+    var lookup: [(Reminder, AppleSource)] = []
     for a in apple.reminders where !a.isCompleted && a.due != nil {
-        let (r, source) = appleReminderValue(a, calendar: calendar)
-        lookup.append(r)
-        appleSources[r.id] = source
+        lookup.append(appleReminderValue(a, calendar: calendar))
     }
     if !live.isEmpty && !lookup.isEmpty {
         // Each reminder is synthesized at most once, and never when `items` already lists it
@@ -74,14 +71,14 @@ public func applyPlans(_ items: [AgendaItem], plans: [PlanBlock], today: Date,
         var listed = Set(items.compactMap { item -> String? in
             if case .reminder(let r) = item.kind { return r.id } else { return nil }
         })
-        let byID = Dictionary(lookup.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byID = Dictionary(lookup.map { ($0.0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for plan in live {
-            guard let r = byID[plan.reminderID], let due = r.dueDate, calendar.isDate(due, inSameDayAs: plan.occurrence),
+            guard let (r, source) = byID[plan.reminderID], let due = r.dueDate, calendar.isDate(due, inSameDayAs: plan.occurrence),
                   listed.insert(r.id).inserted
             else { continue }
             result.append(AgendaItem(kind: .reminder(r), occurrence: due, displayDate: plan.start,
                                      isOverdue: calendar.startOfDay(for: due) < todayStart, plan: plan,
-                                     appleSource: appleSources[r.id]))
+                                     appleSource: source))
             changed = true
         }
     }

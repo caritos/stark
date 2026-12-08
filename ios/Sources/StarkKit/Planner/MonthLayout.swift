@@ -73,7 +73,7 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
     }
 
     // Split rows into bar candidates (by event id) and per-day lines.
-    var barDays: [String: (event: Event, source: AppleSource?, days: Set<Int>)] = [:]
+    var barDays: [String: (event: Event, source: AppleSource, days: Set<Int>)] = [:]
     var timed = [[(Date, String, MonthLine)]](repeating: [], count: dayCount)
     var open = [[(Date, String, MonthLine)]](repeating: [], count: dayCount)
     var done = [[(Date, String, MonthLine)]](repeating: [], count: dayCount)
@@ -90,11 +90,11 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
                 barDays[key] = entry
             } else {
                 let line = MonthLine(id: item.id, title: event.title,
-                                     kind: .timed(colorRGB: item.appleSource?.colorRGB))
+                                     kind: .timed(colorRGB: item.appleSource.colorRGB))
                 timed[day].append((item.occurrence, event.title, line))
             }
         case .reminder(let reminder):
-            let recurring = item.appleSource?.isRecurringSeries == true
+            let recurring = item.appleSource.isRecurringSeries == true
             let line = MonthLine(id: item.id, title: reminder.title,
                                  kind: .reminder(isCompleted: item.isCompleted, isRecurring: recurring))
             if item.isCompleted { done[day].append((item.occurrence, reminder.title, line)) }
@@ -109,7 +109,7 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
     for (eventID, entry) in barDays {
         let span = span(of: entry.event)
         let present = entry.days.sorted()
-        let holiday = entry.source?.calendarTitle.lowercased().contains("holiday") == true
+        let holiday = entry.source.calendarTitle.lowercased().contains("holiday") == true
         var i = 0
         var first = true
         while i < present.count {
@@ -137,7 +137,7 @@ public func gridLayout(items: [AgendaItem], days: [GridDay], rowCapacity: Int,
                 let isLastPiece = hi == covered.last!
                 pieces.append(Piece(
                     id: "\(eventID)-\(chunkStart)-\(row)", title: entry.event.title,
-                    color: entry.source?.colorRGB, holiday: holiday, row: row,
+                    color: entry.source.colorRGB, holiday: holiday, row: row,
                     start: lo % 7, end: hi % 7,
                     before: isFirstPiece ? chunkStart < 0 : true,
                     after: isLastPiece ? chunkEnd > dayCount - 1 : true))

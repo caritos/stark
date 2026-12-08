@@ -80,7 +80,7 @@ struct PlannerAppleWriteFixTests {
         #expect(row.displayDate == at(11, 6, 9))
         #expect(row.occurrence == .distantFuture)
         #expect(!row.isOverdue)
-        #expect(row.appleSource?.calendarID == "L1")
+        #expect(row.appleSource.calendarID == "L1")
         guard case .reminder(let r) = row.kind else { Issue.record("not a reminder"); return }
         #expect(r.id == "apple-u1" && r.dueDate == nil)
     }

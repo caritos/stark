@@ -109,7 +109,7 @@ struct AppleEditRoutingTests {
                                    isRecurring: true)
         let snapshot = AppleSnapshot(events: [], reminders: [master])
         #expect(UncompleteNotice.text(for: copy, snapshot: snapshot) != nil)
-        // Another list, a one-off with the same title, or a row without an Apple source: no notice.
+        // Another list, or a one-off with the same title: no notice.
         let elsewhere = appleReminder(Reminder(id: "apple-C2", title: "Water plants", dueDate: when, isCompleted: true),
                                       calendarID: "other")
         #expect(UncompleteNotice.text(for: elsewhere, snapshot: snapshot) == nil)
@@ -117,9 +117,6 @@ struct AppleEditRoutingTests {
             id: "M2", title: "Water plants", notes: nil, due: when, dueHasTime: false, isCompleted: false,
             completedAt: nil, priority: nil, calendar: master.calendar)])
         #expect(UncompleteNotice.text(for: copy, snapshot: oneOffMaster) == nil)
-        let sourceless = AgendaItem(kind: .reminder(Reminder(id: "r1", title: "Water plants", dueDate: when, isCompleted: true)),
-                               occurrence: when, displayDate: when, isOverdue: false)
-        #expect(UncompleteNotice.text(for: sourceless, snapshot: snapshot) == nil)
     }
 
     // MARK: Add destination

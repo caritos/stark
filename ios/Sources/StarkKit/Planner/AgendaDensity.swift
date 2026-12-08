@@ -102,7 +102,7 @@ private func densityCounts(
         switch item.kind {
         case .event:
             result[iso, default: .none].events += 1
-            result[iso, default: .none].addEventColor(item.appleSource?.colorRGB)
+            result[iso, default: .none].addEventColor(item.appleSource.colorRGB)
         case .reminder: result[iso, default: .none].tasks += 1
         }
     }

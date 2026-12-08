@@ -24,7 +24,7 @@ struct PlanAgendaAppleTests {
         let out = applyPlans(items, plans: [plan], today: today, calendar: cal)
         #expect(out.map(\.displayDate) == [at(11, 2), at(11, 3, 14)])
         #expect(out[1].plan == plan)
-        #expect(out[1].appleSource?.calendarID == "L1")
+        #expect(out[1].appleSource.calendarID == "L1")
     }
 
     @Test func appleReminderOutsideTheWindowIsSynthesizedOnItsPlannedDay() {
@@ -37,7 +37,7 @@ struct PlanAgendaAppleTests {
         #expect(out.first?.displayDate == at(11, 3, 9))
         #expect(out.first?.occurrence == at(6, 1, year: 2027))
         #expect(out.first?.isOverdue == false)
-        #expect(out.first?.appleSource?.isReminder == true)
+        #expect(out.first?.appleSource.isReminder == true)
         guard case .reminder(let r)? = out.first?.kind else { Issue.record("not a reminder"); return }
         #expect(r.id == "apple-far")
     }

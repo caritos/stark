@@ -7,7 +7,7 @@ extension AgendaItem {
     /// must never reach a router write, a Stark edit, plan, convert, skip or complete path.
     /// Writable Apple rows are edited through `ItemRouter` (Task 9); events where the owner is only
     /// an invitee are found when the sheet loads the stored details (`AppleEditorState`).
-    public var isReadOnly: Bool { appleSource.map { !$0.isWritable } ?? false }
+    public var isReadOnly: Bool { !appleSource.isWritable }
 
     /// The row as the edit sheet shows it: the STORED item (`ItemRouter.details`, with its real
     /// repeat rule) in place of the overlay's stand-in, keeping the tapped occurrence, its day, the
@@ -27,15 +27,14 @@ extension AgendaItem {
 }
 
 /// What tapping an agenda or Search row opens. Apple items in a writable calendar or list open the
-/// Apple editor (`editableApple`), which loads the stored item first; anything else, including a
-/// row without an Apple source (Stark keeps no items of its own since phase 3), is the read-only
+/// Apple editor (`editableApple`), which loads the stored item first; anything else is the read-only
 /// detail.
 public enum AgendaItemDetail: Identifiable, Equatable {
     case editableApple(AgendaItem, AppleItemRef)
     case readOnly(AgendaItem)
 
     public init(_ item: AgendaItem) {
-        if item.appleSource != nil, !item.isReadOnly, let ref = AppleItemRef.ref(for: item) {
+        if !item.isReadOnly, let ref = AppleItemRef.ref(for: item) {
             self = .editableApple(item, ref)
         } else {
             self = .readOnly(item)
@@ -74,10 +73,11 @@ public enum UncompleteNotice {
         "This is a finished occurrence of a repeating reminder. The reminder already moved to its next date, so nothing was changed. If this was a separate reminder, reopen it in Reminders."
 
     public static func text(for item: AgendaItem, snapshot: AppleSnapshot) -> String? {
-        guard let source = item.appleSource, case .reminder(let reminder) = item.kind, reminder.isCompleted,
+        guard case .reminder(let reminder) = item.kind, reminder.isCompleted,
               let ref = AppleItemRef.ref(for: item) else {
             return nil
         }
+        let source = item.appleSource
         let copyDue = reminder.dueDate ?? .distantPast
         let isCopy = snapshot.reminders.contains {
             $0.isRecurring && !$0.isCompleted && $0.id != ref.identifier && $0.title == reminder.title
@@ -131,8 +131,7 @@ public enum SearchWindow {
     }
 }
 
-/// The URL that opens a read-only Apple item in Calendar or Reminders, or nil for a row without an
-/// Apple source.
+/// The URL that opens a read-only Apple item in Calendar or Reminders, or nil when there is none.
 ///
 /// - Event: `calshow:<seconds since 2001-01-01>` of the tapped occurrence (Calendar opens on
 ///   that day).
@@ -142,7 +141,7 @@ public enum SearchWindow {
 /// Neither scheme is documented by Apple and neither has been confirmed on a device yet (it is on
 /// the phase 1 device checklist, plan Task 10); remove the link if they do not open the app.
 public func appleOpenURL(for item: AgendaItem) -> URL? {
-    guard let source = item.appleSource else { return nil }
+    let source = item.appleSource
     switch item.kind {
     case .event:
         guard !source.isReminder else { return nil }
@@ -160,10 +159,9 @@ public func appleOpenURL(for item: AgendaItem) -> URL? {
 }
 
 /// The URL stored on a read-only Apple item (an event's from `Event.url`, a reminder's from
-/// `AppleSource.url`), or nil when absent or empty, or for a row
-/// without an Apple source.
+/// `AppleSource.url`), or nil when absent or empty.
 public func appleItemURL(_ item: AgendaItem) -> String? {
-    guard let source = item.appleSource else { return nil }
+    let source = item.appleSource
     let url: String?
     switch item.kind {
     case .event(let event): url = event.url

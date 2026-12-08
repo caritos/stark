@@ -25,7 +25,6 @@ struct AgendaWithAppleTests {
         #expect(rows.map(\.displayDate) == [at(11, 2), at(11, 3, 14)])
         #expect(rows.map(\.plan) == [nil, plan])
         #expect(Set(rows.map(\.id)).count == rows.count)
-        #expect(rows.allSatisfy { $0.appleSource != nil })
     }
 
     @Test func appleReminderPlannedOnItsOwnDayReplacesItsRow() {

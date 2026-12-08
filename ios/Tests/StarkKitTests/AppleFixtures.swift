@@ -4,6 +4,10 @@ import Foundation
 /// Shared builders for Apple Calendar / Reminders test values. Every argument is defaulted, so a
 /// test names only what it is about.
 enum AppleFixtures {
+    /// Plain writable, uncoloured sources for rows a test builds by hand.
+    static let eventSource = AppleSource(calendarID: "c", calendarTitle: "Work", colorHex: nil, isReminder: false)
+    static let reminderSource = AppleSource(calendarID: "l", calendarTitle: "Inbox", colorHex: nil, isReminder: true)
+
     /// 2026-09-23 09:00 local, the default start of an event.
     static var defaultStart: Date {
         Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 9, day: 23, hour: 9))!

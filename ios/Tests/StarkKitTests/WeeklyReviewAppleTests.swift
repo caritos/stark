@@ -33,7 +33,6 @@ struct WeeklyReviewAppleTests {
             apple("early", "Early bird", due: at(11, 2), completedAt: at(10, 30, 9)),
         ])
         #expect(r.completed.map(\.title) == ["Stretch", "Post letter", "File taxes"])
-        #expect(r.completed.allSatisfy { $0.appleSource != nil })
         #expect(r.completed.map(\.occurrence) == [at(11, 2, 7), at(11, 3, 18), at(11, 5, 9)])
     }
 
@@ -53,7 +52,7 @@ struct WeeklyReviewAppleTests {
             apple("undated", "Someday", due: nil),
         ])
         #expect(r.open.map(\.title) == ["Call Ana", "Pay rent"])
-        #expect(r.open.allSatisfy { !$0.isCompleted && $0.appleSource != nil })
+        #expect(r.open.allSatisfy { !$0.isCompleted })
     }
 
     @Test func countsLabelTotalsCompletedAndOpenReminders() {

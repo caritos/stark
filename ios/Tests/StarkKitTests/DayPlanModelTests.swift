@@ -79,7 +79,6 @@ struct DayPlanModelTests {
         #expect(reminderIDs(model.trayFuture) == ["further"])
         #expect(model.tray.first { reminderIDs([$0]) == ["soon"] }?.isOverdue == false)
         #expect(model.tray.first { reminderIDs([$0]) == ["ancient"] }?.isOverdue == true)
-        #expect(model.tray.allSatisfy { $0.appleSource != nil })
     }
 
     @Test func timedTaskDueThatDayIsOnTimelineNotTray() {

@@ -148,11 +148,6 @@ struct PlannerAppleWriteTests {
         #expect(appleRow(due: nil, occurrence: .distantFuture).dateText(fmt) == "No date")
         #expect(appleRow(due: at(6, 1), occurrence: at(6, 1)).dateText(fmt) == "DATE")
         #expect(!appleRow(due: at(6, 1), occurrence: at(6, 1)).isUndatedApple)
-        // A row without an Apple source is never treated as an undated Apple reminder.
-        let sourceless = AgendaItem(kind: .reminder(Reminder(id: "L", title: "L", dueDate: nil)), occurrence: .distantPast,
-                               displayDate: .distantPast, isOverdue: false)
-        #expect(!sourceless.isUndatedApple)
-        #expect(sourceless.dateText(fmt) == "DATE")
         #expect(AgendaItem.noDateText == "No date")
     }
 

@@ -39,8 +39,8 @@ import Testing
     @Test func agendaRowCarriesLinkAndZone() {
         let rows = merged(snapshot())
         #expect(rows.count == 1)
-        #expect(rows[0].appleSource?.conferenceLink?.provider == .zoom)
-        #expect(rows[0].appleSource?.timeZoneID == "Asia/Tokyo")
+        #expect(rows[0].appleSource.conferenceLink?.provider == .zoom)
+        #expect(rows[0].appleSource.timeZoneID == "Asia/Tokyo")
         #expect(rows[0].conferenceLink?.title == "Join Zoom")
         #expect(rows[0].showsJoinGlyph)
         let card = rows[0].timeZoneCard(phoneZone: TimeZone(identifier: "America/New_York")!, locale: Locale(identifier: "en_US"))
@@ -98,6 +98,6 @@ import Testing
         let results = SearchResults.find(apple: snapshot(), query: "standup", today: at(5, 0))
         #expect(results.count == 1)
         #expect(results[0].conferenceLink?.provider == .zoom)
-        #expect(results[0].appleSource?.timeZoneID == "Asia/Tokyo")
+        #expect(results[0].appleSource.timeZoneID == "Asia/Tokyo")
     }
 }

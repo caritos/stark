@@ -32,8 +32,8 @@ struct AppleWritableTests {
                                      in: when.addingTimeInterval(-86_400)...when.addingTimeInterval(86_400),
                                      today: when)
         #expect(merged.count == 2)
-        #expect(merged.first { $0.appleSource?.isReminder == false }?.appleSource?.isWritable == false)
-        #expect(merged.first { $0.appleSource?.isReminder == true }?.appleSource?.isWritable == true)
+        #expect(merged.first { $0.appleSource.isReminder == false }?.appleSource.isWritable == false)
+        #expect(merged.first { $0.appleSource.isReminder == true }?.appleSource.isWritable == true)
     }
 }
 

@@ -110,7 +110,7 @@ struct AppleItemDetailView: View {
     let item: AgendaItem
     var today: Date? = nil
 
-    private var source: AppleSource? { item.appleSource }
+    private var source: AppleSource { item.appleSource }
 
     private var notes: String? {
         let text: String?
@@ -148,7 +148,7 @@ struct AppleItemDetailView: View {
     }
 
     private var openTitle: String {
-        source?.isReminder == true ? "Open in Reminders" : "Open in Calendar"
+        source.isReminder ? "Open in Reminders" : "Open in Calendar"
     }
 
     var body: some View {
@@ -208,17 +208,15 @@ struct AppleItemDetailView: View {
                     .listRowBackground(Colors.card)
                 }
 
-                if let source {
-                    Section {
-                        field(source.isReminder ? "List" : "Calendar") {
-                            AppleSourceLabel(source: source, font: .body)
-                        }
-                        Text("Read only. Change it in \(source.isReminder ? "Reminders" : "Calendar").")
-                            .font(.footnote)
-                            .foregroundStyle(Colors.textSecondary)
+                Section {
+                    field(source.isReminder ? "List" : "Calendar") {
+                        AppleSourceLabel(source: source, font: .body)
                     }
-                    .listRowBackground(Colors.card)
+                    Text("Read only. Change it in \(source.isReminder ? "Reminders" : "Calendar").")
+                        .font(.footnote)
+                        .foregroundStyle(Colors.textSecondary)
                 }
+                .listRowBackground(Colors.card)
 
                 if let link = appleOpenURL(for: item) {
                     Section {
@@ -233,7 +231,7 @@ struct AppleItemDetailView: View {
             .scrollContentBackground(.hidden)
             .background(Colors.background)
             .listRowSeparatorTint(Colors.separator)
-            .navigationTitle(source?.isReminder == true ? "Reminder" : "Event")
+            .navigationTitle(source.isReminder ? "Reminder" : "Event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Colors.background, for: .navigationBar)
             .toolbar {

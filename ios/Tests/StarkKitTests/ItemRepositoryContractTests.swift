@@ -527,7 +527,7 @@ struct AppleItemRefTests {
 
     @Test func nilForStarkItems() {
         let event = Event(title: "t", start: occ)
-        let item = AgendaItem(kind: .event(event), occurrence: occ, displayDate: occ, isOverdue: false)
+        let item = AgendaItem(kind: .event(event), occurrence: occ, displayDate: occ, isOverdue: false, appleSource: AppleFixtures.eventSource)
         #expect(AppleItemRef.ref(for: item) == nil)
         #expect(AppleItemRef(agendaItemID: item.id, kind: .event) == nil)
         #expect(AppleItemRef(agendaItemID: "apple-", kind: .event) == nil)

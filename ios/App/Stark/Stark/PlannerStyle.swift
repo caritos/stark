@@ -13,7 +13,7 @@ enum PlannerStyle {
 
     /// An event's calendar colour (an Apple calendar's own), else the default event colour.
     static func tint(_ item: AgendaItem) -> Color {
-        item.appleSource?.colorRGB.map { Color(hex: $0) } ?? Colors.eventDot
+        item.appleSource.colorRGB.map { Color(hex: $0) } ?? Colors.eventDot
     }
 }
 

@@ -42,7 +42,7 @@ struct DayPlanModelAppleTests {
         #expect(ids(model.trayPast) == ["apple-r2"])
         #expect(model.trayPast.first?.isOverdue == true)
         #expect(ids(model.trayFuture) == ["apple-r3"])
-        #expect(model.trayToday.first?.appleSource?.calendarID == "L1")
+        #expect(model.trayToday.first?.appleSource.calendarID == "L1")
         #expect(model.trayNoDate.isEmpty)
     }
 

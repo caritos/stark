@@ -89,7 +89,7 @@ struct MilestoneTests {
     func agendaItemMilestone() {
         let event = Event(title: "~amelia %birthday", start: day(2010, 11, 11), isAllDay: true)
         let item = AgendaItem(kind: .event(event), occurrence: day(2026, 11, 11),
-                              displayDate: day(2026, 11, 11), isOverdue: false)
+                              displayDate: day(2026, 11, 11), isOverdue: false, appleSource: AppleFixtures.eventSource)
         #expect(item.milestone?.kind == .birthday)
         #expect(item.milestone?.years == 16)
         #expect(item.milestone?.note == "Turns 16")
@@ -99,7 +99,7 @@ struct MilestoneTests {
     func agendaItemOriginalDate() {
         let event = Event(title: "~amelia %birthday", start: day(2010, 11, 11), isAllDay: true)
         let item = AgendaItem(kind: .event(event), occurrence: day(2010, 11, 11),
-                              displayDate: day(2010, 11, 11), isOverdue: false)
+                              displayDate: day(2010, 11, 11), isOverdue: false, appleSource: AppleFixtures.eventSource)
         #expect(item.milestone?.kind == .birthday)
         #expect(item.milestone?.note == nil)
     }
@@ -108,9 +108,9 @@ struct MilestoneTests {
     func agendaItemNone() {
         let event = Event(title: "Dentist", start: day(2026, 5, 1))
         #expect(AgendaItem(kind: .event(event), occurrence: day(2026, 5, 1),
-                           displayDate: day(2026, 5, 1), isOverdue: false).milestone == nil)
+                           displayDate: day(2026, 5, 1), isOverdue: false, appleSource: AppleFixtures.eventSource).milestone == nil)
         let reminder = Reminder(title: "call %birthday person", dueDate: day(2026, 5, 1))
         #expect(AgendaItem(kind: .reminder(reminder), occurrence: day(2026, 5, 1),
-                           displayDate: day(2026, 5, 1), isOverdue: false).milestone == nil)
+                           displayDate: day(2026, 5, 1), isOverdue: false, appleSource: AppleFixtures.reminderSource).milestone == nil)
     }
 }

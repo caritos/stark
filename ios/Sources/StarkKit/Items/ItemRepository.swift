@@ -32,12 +32,11 @@ public struct AppleItemRef: Equatable, Hashable, Sendable {
         self.init(kind: kind, identifier: identifier)
     }
 
-    /// The ref for an Apple overlay row, or nil for a row without an Apple source. Taken from the row's
+    /// The ref for an Apple overlay row, or nil when its model id is not an Apple one. Taken from the row's
     /// MODEL id (`apple-<identifier>`), never by parsing the row id: a `.distantPast` occurrence
     /// (an undated reminder in Search) ends the row id in a negative timestamp, which the row-id
     /// parser would split at its minus sign.
     public static func ref(for item: AgendaItem) -> AppleItemRef? {
-        guard item.appleSource != nil else { return nil }
         let modelID: String
         let kind: Kind
         switch item.kind {

@@ -97,14 +97,14 @@ public func timelineLayout(items: [AgendaItem], day: Date,
     func addChip(_ id: String, _ item: AgendaItem, _ title: String, isReminder: Bool, isCompleted: Bool) {
         guard seen.insert(id).inserted else { return }
         opens[id] = item
-        chips.append(TimelineChip(id: id, title: title, colorRGB: item.appleSource?.colorRGB,
-                                  isHoliday: item.appleSource?.calendarTitle.lowercased().contains("holiday") == true,
+        chips.append(TimelineChip(id: id, title: title, colorRGB: item.appleSource.colorRGB,
+                                  isHoliday: item.appleSource.calendarTitle.lowercased().contains("holiday") == true,
                                   isReminder: isReminder, isCompleted: isCompleted))
     }
 
     for item in items {
         let onDay = calendar.isDate(item.displayDate, inSameDayAs: dayStart)
-        let color = item.appleSource?.colorRGB
+        let color = item.appleSource.colorRGB
         switch item.kind {
         case .event(let event):
             if event.isAllDay {

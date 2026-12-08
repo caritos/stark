@@ -45,12 +45,12 @@ struct AgendaRowView: View {
 
     /// The row's calendar colour: the Apple calendar's own colour, else the local-event purple.
     private var calendarColor: Color {
-        item.appleSource?.colorRGB.map { Color(hex: $0) } ?? Colors.eventDot
+        item.appleSource.colorRGB.map { Color(hex: $0) } ?? Colors.eventDot
     }
 
     /// A reminder's checkbox outline: the list colour, `checkboxBorder` when the list has none.
     private var listColor: Color {
-        item.appleSource?.colorRGB.map { Color(hex: $0) } ?? Colors.checkboxBorder
+        item.appleSource.colorRGB.map { Color(hex: $0) } ?? Colors.checkboxBorder
     }
 
     private var isAllDayEvent: Bool {
@@ -157,8 +157,8 @@ struct AgendaRowView: View {
                 }
                 // The calendar colour already shows in the bar / checkbox; a source line stays
                 // only where it says "read only".
-                if let source = item.appleSource, item.isReadOnly {
-                    AppleSourceLabel(source: source)
+                if item.isReadOnly {
+                    AppleSourceLabel(source: item.appleSource)
                 }
             }
             Spacer(minLength: 0)
@@ -223,7 +223,7 @@ struct AgendaRowView: View {
         if showsPriorityMarks { parts.append("\(priorityWord) priority") }
         if let location { parts.append(location) }
         if item.showsJoinGlyph, let link = item.conferenceLink { parts.append("has a \(link.provider.displayName) link") }
-        if let source = item.appleSource { parts.append("from \(source.calendarTitle), read only") }
+        parts.append("from \(item.appleSource.calendarTitle), read only")
         if looksDone { parts.append("completed") }
         return parts.joined(separator: ", ")
     }

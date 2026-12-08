@@ -39,7 +39,7 @@ struct AppleDensitySearchTests {
         let snap = AppleSnapshot(events: [appleEvent("Dentist", start: date(6, 20, 9)), appleEvent("Gym", start: date(6, 21, 9))], reminders: [])
         let out = SearchResults.find(apple: snap, query: "dENt", today: today)
         #expect(out.count == 1)
-        #expect(out[0].appleSource?.isReminder == false)
+        #expect(out[0].appleSource.isReminder == false)
         #expect(out[0].displayDate == date(6, 20, 9))
     }
 
@@ -52,7 +52,7 @@ struct AppleDensitySearchTests {
         let snap = AppleSnapshot(events: [], reminders: [appleReminder("Call", notes: "about the Invoice", due: date(6, 18, 9))])
         let out = SearchResults.find(apple: snap, query: "invoice", today: today)
         #expect(out.count == 1)
-        #expect(out[0].appleSource?.isReminder == true)
+        #expect(out[0].appleSource.isReminder == true)
         #expect(out[0].displayDate == date(6, 18, 9))
     }
 

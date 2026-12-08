@@ -120,7 +120,7 @@ struct ItemRouterTests {
         #expect(ItemOrigin(id: UUID().uuidString, kind: .reminder) == nil)
         #expect(ItemOrigin(id: "apple-", kind: .event) == nil)
         let own = AgendaItem(kind: .event(Event(title: "t", start: at(1))), occurrence: at(1),
-                             displayDate: at(1), isOverdue: false)
+                             displayDate: at(1), isOverdue: false, appleSource: AppleFixtures.eventSource)
         #expect(ItemOrigin(item: own) == nil)
     }
 

@@ -19,11 +19,6 @@ struct AppleReadOnlyTests {
                    displayDate: when, isOverdue: false, appleSource: reminderSource)
     }
 
-    private func starkEvent() -> AgendaItem {
-        AgendaItem(kind: .event(Event(id: "e1", title: "Lunch", start: when)), occurrence: when,
-                   displayDate: when, isOverdue: false)
-    }
-
     // MARK: Detail routing (the one gate between a tap and a Stark edit sheet)
 
     @Test func appleItemRoutesToReadOnlyDetail() {
@@ -35,17 +30,8 @@ struct AppleReadOnlyTests {
         #expect(AgendaItemDetail(item) == .readOnly(item))
     }
 
-    /// Phase 3: Stark keeps no items of its own, so a row without an Apple source (which no
-    /// screen produces any more) has nothing to edit and opens the read-only detail.
-    @Test("a row without appleSource opens read-only")
-    func rowWithoutAppleSourceOpensReadOnly() {
-        let item = starkEvent()
-        #expect(AgendaItemDetail(item) == .readOnly(item))
-    }
-
     @Test func detailIdIsTheItemId() {
         #expect(AgendaItemDetail(appleReminder()).id == appleReminder().id)
-        #expect(AgendaItemDetail(starkEvent()).id == starkEvent().id)
     }
 
     // MARK: Open in Calendar / Reminders
@@ -61,10 +47,6 @@ struct AppleReadOnlyTests {
     @Test func reminderIdentifierIsPercentEncoded() {
         let url = appleOpenURL(for: appleReminder(id: "apple-A B/C"))
         #expect(url?.absoluteString == "x-apple-reminderkit://REMCDReminder/A%20B%2FC")
-    }
-
-    @Test func starkItemHasNoOpenLink() {
-        #expect(appleOpenURL(for: starkEvent()) == nil)
     }
 
     @Test func appleReminderWithoutPrefixedIdHasNoOpenLink() {

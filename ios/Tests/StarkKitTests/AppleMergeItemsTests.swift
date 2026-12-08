@@ -71,7 +71,7 @@ extension AppleMergeTests {
         guard case .reminder(let r) = out[0].kind else { Issue.record("not reminder"); return }
         #expect(r.id == "apple-r1" && r.dueDate == date(20, 9) && r.recurrence == nil && r.priority == 1)
         #expect(out[0].displayDate == date(20, 9) && !out[0].isOverdue)
-        #expect(out[0].appleSource?.isReminder == true)
+        #expect(out[0].appleSource.isReminder == true)
     }
 
     @Test func dateOnlyReminderHasNoTimeOfDay() {
@@ -161,7 +161,7 @@ extension AppleMergeTests {
         let out = nyMerge(events: [evt], reminders: [rem], today: nyDate(3, 8, 8))
         #expect(out.count == 2)
         #expect(out.allSatisfy { Self.ny.component(.day, from: $0.displayDate) == 8 })
-        let r = out.first { $0.appleSource?.isReminder == true }
+        let r = out.first { $0.appleSource.isReminder == true }
         #expect(r?.occurrence == nyDate(3, 8))
         #expect(r?.isOverdue == false)
     }
@@ -247,14 +247,14 @@ extension AppleMergeTests {
 
     @Test func reminderURLCarriedToTheRow() {
         let row = merge(reminders: [reminder(url: "https://bank.example/pay")]).first
-        #expect(row?.appleSource?.url == "https://bank.example/pay")
+        #expect(row?.appleSource.url == "https://bank.example/pay")
         #expect(row.flatMap(appleItemURL) == "https://bank.example/pay")
     }
 
     @Test func reminderWithoutURLHasNone() {
         let row = merge(reminders: [reminder(url: nil)]).first
         #expect(row != nil)
-        #expect(row?.appleSource?.url == nil)
+        #expect(row?.appleSource.url == nil)
         #expect(row.flatMap(appleItemURL) == nil)
     }
 

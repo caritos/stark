@@ -17,7 +17,7 @@ struct AgendaDaysTests {
     }
 
     private func eventItem(_ id: String, at date: Date) -> AgendaItem {
-        AgendaItem(kind: .event(Event(id: id, title: id, start: date)), occurrence: date, displayDate: date, isOverdue: false)
+        AgendaItem(kind: .event(Event(id: id, title: id, start: date)), occurrence: date, displayDate: date, isOverdue: false, appleSource: AppleFixtures.eventSource)
     }
 
     private func isoDays(_ days: [AgendaDay]) -> [String] { days.map { DateMath.isoDate(from: $0.day) } }

@@ -21,11 +21,10 @@ public struct EventTimeZoneCard: Equatable, Sendable {
 }
 
 extension AgendaItem {
-    /// The conference link of an Apple event row; nil for reminders and rows without an
-    /// Apple source.
+    /// The conference link of an Apple event row; nil for reminders.
     public var conferenceLink: ConferenceLink? {
-        guard case .event = kind, let source = appleSource, !source.isReminder else { return nil }
-        return source.conferenceLink
+        guard case .event = kind, !appleSource.isReminder else { return nil }
+        return appleSource.conferenceLink
     }
 
     /// The row shows a video glyph: a timed event with a join link (all-day chips and reminders
@@ -37,9 +36,9 @@ extension AgendaItem {
 
     /// The time zone card of an Apple event row, nil when the event has no other zone.
     public func timeZoneCard(phoneZone: TimeZone, locale: Locale) -> EventTimeZoneCard? {
-        guard case .event(let event) = kind, let source = appleSource, !source.isReminder else { return nil }
+        guard case .event(let event) = kind, !appleSource.isReminder else { return nil }
         return EventTimeZoneCardMaker.make(start: event.start, end: event.end, isAllDay: event.isAllDay,
-                                           timeZoneID: source.timeZoneID, phoneZone: phoneZone, locale: locale)
+                                           timeZoneID: appleSource.timeZoneID, phoneZone: phoneZone, locale: locale)
     }
 }
 

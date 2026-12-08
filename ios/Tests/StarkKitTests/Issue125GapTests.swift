@@ -37,8 +37,8 @@ struct Issue125GapTests {
             snapshot: AppleSnapshot(events: [AppleFixtures.event("e")],
                                     reminders: [AppleFixtures.task("r", due: today, isRecurring: true)]),
             in: today.addingTimeInterval(-86_400)...today.addingTimeInterval(86_400), today: today)
-        let event = rows.first { !$0.appleSource!.isReminder }!
-        let reminder = rows.first { $0.appleSource!.isReminder }!
+        let event = rows.first { !$0.appleSource.isReminder }!
+        let reminder = rows.first { $0.appleSource.isReminder }!
         #expect(!ItemDeletePrompt.offersRemoveOccurrence(event, details: nil))
         #expect(!ItemDeletePrompt.offersRemoveOccurrence(reminder, details: nil))
         let series = ItemDetails(calendarID: "cal", hasUnrepresentableRepeat: true)

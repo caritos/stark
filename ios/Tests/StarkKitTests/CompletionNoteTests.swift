@@ -7,7 +7,7 @@ struct CompletionNoteTests {
     private func d(_ iso: String) -> Date { DateMath.date(from: iso) }
     private func item(due: String, at: String?) -> AgendaItem {
         let r = Reminder(id: "r", title: "T", dueDate: d(due), isCompleted: true, completedDate: d(due), completedAt: at.map(d))
-        return AgendaItem(kind: .reminder(r), occurrence: d(due), displayDate: d(due), isOverdue: false)
+        return AgendaItem(kind: .reminder(r), occurrence: d(due), displayDate: d(due), isOverdue: false, appleSource: AppleFixtures.reminderSource)
     }
     @Test("shown only when done on a different day than due")
     func note() {

@@ -44,7 +44,7 @@ struct AppleTagsSearchTests {
         let apple = AppleSnapshot(events: [], reminders: [reminder("u1", "Call the bank")])
         let found = SearchResults.find(apple: apple, query: "bank", today: today)
         #expect(found.map(\.title) == ["Call the bank"])
-        #expect(found.first?.appleSource?.isReminder == true)
+        #expect(found.first?.appleSource.isReminder == true)
         guard case .reminder(let r)? = found.first?.kind else { Issue.record("not a reminder"); return }
         #expect(r.id == "apple-u1" && r.dueDate == nil)
     }

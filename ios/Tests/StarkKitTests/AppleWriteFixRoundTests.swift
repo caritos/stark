@@ -42,10 +42,6 @@ struct AppleWriteFixRoundTests {
         #expect(AppleItemRef.ref(for: detached) == AppleItemRef(kind: .event, identifier: "SRC:EXT-1/RID=816530400"))
         // The row-id parser still works for its callers.
         #expect(AppleItemRef(agendaItemID: "apple-AB-12-\(800_000_000.0)", kind: .reminder)?.identifier == "AB-12")
-        // A row without an Apple source has no ref.
-        let sourceless = AgendaItem(kind: .reminder(Reminder(id: "r1", title: "x")), occurrence: when, displayDate: when,
-                               isOverdue: false)
-        #expect(AppleItemRef.ref(for: sourceless) == nil)
     }
 
     // MARK: 3. URL kept on convert
@@ -91,7 +87,7 @@ struct AppleWriteFixRoundTests {
         #expect(text?.contains("nothing was changed") == true)
     }
 
-    @Test("no notice (so a normal uncomplete) for a one-off, another list, the series itself, a later due, a row without a source")
+    @Test("no notice (so a normal uncomplete) for a one-off, another list, the series itself, a later due")
     func noNoticeCases() {
         let later = when.addingTimeInterval(86_400)
         let copy = appleRow("C1", due: when, completed: true)
@@ -106,12 +102,9 @@ struct AppleWriteFixRoundTests {
         // The completed one is not older than the series' current due date: not a copy of it.
         #expect(UncompleteNotice.text(for: appleRow("C1", due: later, completed: true),
                                       snapshot: AppleSnapshot(events: [], reminders: [series(due: when)])) == nil)
-        // An open item, and a row without an Apple source.
+        // An open item.
         #expect(UncompleteNotice.text(for: appleRow("C1", due: when, completed: false),
                                       snapshot: AppleSnapshot(events: [], reminders: [series(due: later)])) == nil)
-        let sourceless = AgendaItem(kind: .reminder(Reminder(id: "r1", title: "Water plants", dueDate: when, isCompleted: true)),
-                               occurrence: when, displayDate: when, isOverdue: false)
-        #expect(UncompleteNotice.text(for: sourceless, snapshot: AppleSnapshot(events: [], reminders: [series(due: later)])) == nil)
     }
 
     // MARK: 5. Search collapses Apple event series
@@ -150,7 +143,7 @@ struct AppleWriteFixRoundTests {
                                          query: "stand", today: when)
         #expect(results.count == 3)
         let expected = AgendaItem(kind: .event(Event(id: "apple-e1", title: "Standup notes", start: when)),
-                                  occurrence: when, displayDate: when, isOverdue: false)
+                                  occurrence: when, displayDate: when, isOverdue: false, appleSource: AppleFixtures.eventSource)
         #expect(results.filter { $0.title == "Standup notes" }.map(\.id) == [expected.id])
     }
 }

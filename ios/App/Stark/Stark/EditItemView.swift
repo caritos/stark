@@ -174,9 +174,7 @@ struct EditItemView: View {
                         if details.hasUnrepresentableRepeat {
                             Text(ItemDetails.unconvertibleReason)
                         }
-                        if let source = item.appleSource {
-                            Text("Saved in \(source.isReminder ? "Reminders" : "Calendar"): \(source.calendarTitle).")
-                        }
+                        Text("Saved in \(item.appleSource.isReminder ? "Reminders" : "Calendar"): \(item.appleSource.calendarTitle).")
                     }
                     .font(.footnote)
                     .foregroundStyle(Colors.textSecondary)
@@ -331,7 +329,7 @@ struct EditItemView: View {
 
     private var deleteMessage: String {
         ItemDeletePrompt.message(isRecurring: item.isRecurring,
-                                 appleApp: item.appleSource.map { $0.isReminder ? "Reminders" : "Calendar" },
+                                 appleApp: item.appleSource.isReminder ? "Reminders" : "Calendar",
                                  details: details)
     }
 

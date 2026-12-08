@@ -21,11 +21,11 @@ struct DayExportTests {
         let done = Reminder(id: "d", title: "Pay rent", dueDate: dt("2026-10-31", hour: 9), isCompleted: true, completedDate: day)
         let late = Reminder(id: "l", title: "Taxes", dueDate: dt("2026-09-01", hour: 9))
         let items = [
-            AgendaItem(kind: .reminder(late), occurrence: dt("2026-09-01", hour: 9), displayDate: day, isOverdue: true),
-            AgendaItem(kind: .event(allDay), occurrence: day, displayDate: day, isOverdue: false),
-            AgendaItem(kind: .event(event), occurrence: event.start, displayDate: day, isOverdue: false),
-            AgendaItem(kind: .reminder(open), occurrence: dt("2026-10-31", hour: 9), displayDate: day, isOverdue: false),
-            AgendaItem(kind: .reminder(done), occurrence: dt("2026-10-31", hour: 9), displayDate: day, isOverdue: false),
+            AgendaItem(kind: .reminder(late), occurrence: dt("2026-09-01", hour: 9), displayDate: day, isOverdue: true, appleSource: AppleFixtures.reminderSource),
+            AgendaItem(kind: .event(allDay), occurrence: day, displayDate: day, isOverdue: false, appleSource: AppleFixtures.eventSource),
+            AgendaItem(kind: .event(event), occurrence: event.start, displayDate: day, isOverdue: false, appleSource: AppleFixtures.eventSource),
+            AgendaItem(kind: .reminder(open), occurrence: dt("2026-10-31", hour: 9), displayDate: day, isOverdue: false, appleSource: AppleFixtures.reminderSource),
+            AgendaItem(kind: .reminder(done), occurrence: dt("2026-10-31", hour: 9), displayDate: day, isOverdue: false, appleSource: AppleFixtures.reminderSource),
         ]
         #expect(DayExport.text(day: day, items: items, calendar: cal) == """
         2026-10-31
