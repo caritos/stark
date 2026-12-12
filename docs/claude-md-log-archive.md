@@ -2,6 +2,12 @@
 
 Moved out of CLAUDE.md on 2026-12-02 (it was 156k chars, over the 150k limit). Content unchanged, original order. Add new dated logs here, not in CLAUDE.md.
 
+## Missed days and Remove This Occurrence (2026-12-12, issue #129)
+
+- **Done**: see **Missed repeating reminders** in `docs/ios-feature-notes.md`. `swift test` 1389 pass; simulator against real EventKit: the label shows; a timed daily miss checked off before its time (twice, as the pending timer does) left one completed copy for today and the next one tomorrow with its alert moved; a weekly miss removed moved 12/11 to 12/18.
+- **Not yet verified on device**: whether Apple alerts again for an overdue daily reminder; how Reminders shows a moved date and alert; a check from the Watch; Remove This Occurrence by tapping the button (the router call was driven, not the button).
+- **Deferred**: "Missed N days" on the widget, Watch, Search and Weekly Review; weekly-every-2+-weeks next date may differ from Apple's with a non-Sunday week start.
+
 ## Leftovers from #124 (2026-12-08, issue #125)
 
 - **Done**: multi-day event rows show the real end (last day reads "Until 11:00 AM"); Weekly Review marks open past-due rows overdue and shows "Loading..." until its week is fetched; a day tapped outside the window moves after 2 s even if the fetch hangs; test gaps closed; a failed first load says so; in-app FAQ says the sidecar is in the device backup; `AgendaItem.appleSource` non-optional; the `todo.txt` to `.ics` converter deleted.

@@ -170,8 +170,12 @@ struct FAQView: View {
             As in Apple's Reminders: completing one moves it to its next date, and Apple keeps a \
             separate completed copy for each completion. Done on an overdue one records one \
             completion and moves it to its next date after now; missed dates in between are not \
-            recorded. There is no "skip this occurrence" for reminders, and reopening a completed \
-            copy does not move the reminder back. A monthly item on day 29, 30 or 31, or a yearly \
+            recorded. A reminder that repeats every day and is overdue reads "Missed 2 days" (or \
+            however many); checking it off means done for today, and the next one is tomorrow. For \
+            other repeating reminders, open one and tap Remove This Occurrence to drop a date \
+            without marking it done (not offered for repeats that end after a number of times, or \
+            monthly and yearly ones on day 29, 30 or 31). Reopening a completed copy does not move \
+            the reminder back. A monthly item on day 29, 30 or 31, or a yearly \
             one on February 29, is skipped in months without that day; choose "Last day of the \
             month" to land on the last day instead. To drop one date of a repeating event, open it \
             and tap Remove This Occurrence.
