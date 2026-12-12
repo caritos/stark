@@ -7,13 +7,19 @@ public enum ReminderSkip {
     /// today, at the due date's time of day. Nil means the occurrence can't be removed: the
     /// reminder is completed, read-only or not repeating, its repeat can't be represented, repeats
     /// every day (one check covers it) or ends after a count, nothing is left before its end date,
-    /// or it is a monthly or yearly repeat on day 29-31 (moving the date would change the day).
+    /// or it is a monthly or yearly repeat on day 29-31 (moving the date would change the day), or
+    /// skips weeks across several weekdays including Sunday.
     /// An occurrence whose time of day does not exist (the spring-forward gap) is passed over.
     public static func nextDue(details: ItemDetails, today: Date, calendar: Calendar) -> Date? {
         guard details.isWritable, !details.hasUnrepresentableRepeat,
               let reminder = details.reminder, !reminder.isCompleted,
               let due = reminder.dueDate,
               var rule = reminder.recurrence, !rule.isEveryDay, rule.count == nil else { return nil }
+
+        // The expander counts weeks from Sunday, EventKit likely from Monday. They only disagree
+        // about which week a Sunday is in, so across skipped weeks the date could be off the series.
+        let byDay = rule.byDay ?? []
+        if rule.frequency == .weekly, rule.interval >= 2, byDay.count > 1, byDay.contains(.sunday) { return nil }
 
         // Rules are Gregorian, as the expander reads them; only the caller's time zone is used.
         let zone = calendar.timeZone

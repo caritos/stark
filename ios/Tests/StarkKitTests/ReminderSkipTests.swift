@@ -43,6 +43,17 @@ struct ReminderSkipTests {
         #expect(next(Self.at(2026, 12, 14), rule) == Self.at(2026, 12, 17))
     }
 
+    /// The expander's weeks start on Sunday; EventKit's likely start on Monday.
+    @Test("every 2 weeks over several days including Sunday has none")
+    func sundayAcrossWeeks() {
+        let sundayMonday = RecurrenceRule(frequency: .weekly, interval: 2, byDay: [.sunday, .monday])
+        #expect(next(Self.at(2026, 12, 13), sundayMonday) == nil)
+        let mondayThursday = RecurrenceRule(frequency: .weekly, interval: 2, byDay: [.monday, .thursday])
+        #expect(next(Self.at(2026, 12, 14), mondayThursday) == Self.at(2026, 12, 17))
+        let everyWeek = RecurrenceRule(frequency: .weekly, byDay: [.sunday, .monday])
+        #expect(next(Self.at(2026, 12, 13), everyWeek) == Self.at(2026, 12, 14))
+    }
+
     @Test("every 3 days, missed by 7, keeps its phase")
     func everyThreeDays() {
         #expect(next(Self.at(2026, 12, 5), RecurrenceRule(frequency: .daily, interval: 3)) == Self.at(2026, 12, 14))
