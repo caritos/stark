@@ -29,6 +29,8 @@ struct EditItemView: View {
     /// The agenda row the sheet was opened from, for the join button and time zone card (they
     /// need the tapped occurrence's own times); nil shows neither.
     var joinRow: AgendaItem? = nil
+    /// The real today, for an every-day reminder's "Missed N days"; nil shows none.
+    var today: Date? = nil
 
     /// The editable fields; the logic that turns them back into an item is StarkKit's.
     @State private var form: ItemEditForm
@@ -48,7 +50,8 @@ struct EditItemView: View {
     private enum Field { case title, location, url, notes }
     @FocusState private var focusedField: Field?
 
-    init(item: AgendaItem, details: ItemDetails, joinRow: AgendaItem? = nil) {
+    init(item: AgendaItem, details: ItemDetails, joinRow: AgendaItem? = nil, today: Date? = nil) {
+        self.today = today
         self.item = item
         self.joinRow = joinRow
         self.details = details
@@ -96,6 +99,12 @@ struct EditItemView: View {
                                                   components: form.allDay ? .date : .dateAndTime)
                         }
                         Toggle("All day", isOn: $form.allDay)
+                    }
+                } footer: {
+                    if !isConverting, let missedLine {
+                        Text(missedLine)
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(Color.red)
                     }
                 }
                 .listRowBackground(Colors.card)
@@ -314,6 +323,12 @@ struct EditItemView: View {
               let host = link.host(percentEncoded: false), !host.isEmpty
         else { return nil }
         return link
+    }
+
+    /// "Missed N days" for a missed every-day reminder, as its row reads.
+    private var missedLine: String? {
+        guard let today else { return nil }
+        return item.missedLine(today: today, time: AgendaFormat.time)
     }
 
     /// Reminder, not completed.

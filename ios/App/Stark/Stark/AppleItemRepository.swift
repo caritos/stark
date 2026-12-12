@@ -452,7 +452,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
         case .set(let rule):
             let descriptor = try RecurrenceDescriptor(rule)
             let current = event.recurrenceRules ?? []
-            if current.count == 1, Self.descriptor(current[0], isAllDay: event.isAllDay) == descriptor { break }
+            if current.count == 1, EventKitProvider.descriptor(current[0], isAllDay: event.isAllDay) == descriptor { break }
             try guardRuleChange(of: event, confirmed: patch.confirmRuleChange)
             event.recurrenceRules = [Self.ekRule(descriptor, isAllDay: event.isAllDay)]
         case .clear:
@@ -577,7 +577,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
             // A single all-day day and a timed point both read as "no end", as Stark stores them.
             if event.isAllDay ? calendar.isDate(last, inSameDayAs: start) : last == start { end = nil }
         }
-        let (rule, unrepresentable) = Self.starkRule(event.recurrenceRules, isAllDay: event.isAllDay)
+        let (rule, unrepresentable) = EventKitProvider.starkRule(event.recurrenceRules, isAllDay: event.isAllDay)
         // No exception dates: EventKit does not expose them and nothing that writes needs them
         // (computing them took two three-year fetches under the write lock on every `details`).
         let value = Event(id: Self.seriesIdentifier(event.eventIdentifier ?? event.calendarItemIdentifier),
@@ -589,7 +589,7 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
 
     private static func reminderValue(_ reminder: EKReminder) -> (Reminder, hasTime: Bool, unrepresentable: Bool) {
         let due = reminder.dueDateComponents.map { appleReminderDue($0) }
-        let (rule, unrepresentable) = starkRule(reminder.recurrenceRules, isAllDay: false)
+        let (rule, unrepresentable) = EventKitProvider.starkRule(reminder.recurrenceRules, isAllDay: false)
         let value = Reminder(id: reminder.calendarItemIdentifier, title: reminder.title ?? "",
                              notes: nonEmpty(reminder.notes), dueDate: due?.date,
                              isCompleted: reminder.isCompleted,
@@ -655,44 +655,6 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
     }
 
     /// Nil for shapes the descriptor has no field for (weeks or days of the year).
-    static func descriptor(_ rule: EKRecurrenceRule, isAllDay: Bool) -> RecurrenceDescriptor? {
-        guard (rule.weeksOfTheYear ?? []).isEmpty, (rule.daysOfTheYear ?? []).isEmpty else { return nil }
-        let frequency: RecurrenceDescriptor.Frequency
-        switch rule.frequency {
-        case .daily: frequency = .daily
-        case .weekly: frequency = .weekly
-        case .monthly: frequency = .monthly
-        case .yearly: frequency = .yearly
-        @unknown default: return nil
-        }
-        var days: [RecurrenceDescriptor.DayOfWeek] = []
-        for day in rule.daysOfTheWeek ?? [] {
-            guard let weekday = Weekday(rawValue: day.dayOfTheWeek.rawValue - 1) else { return nil }
-            days.append(RecurrenceDescriptor.DayOfWeek(weekday, weekNumber: day.weekNumber == 0 ? nil : day.weekNumber))
-        }
-        var end = RecurrenceDescriptor.End.never
-        if let ruleEnd = rule.recurrenceEnd {
-            if ruleEnd.occurrenceCount > 0 {
-                end = .count(ruleEnd.occurrenceCount)
-            } else if let date = ruleEnd.endDate {
-                end = .until(untilReadDay(date, isAllDay: isAllDay))
-            }
-        }
-        return RecurrenceDescriptor(frequency: frequency, interval: rule.interval, daysOfTheWeek: days,
-                                    daysOfTheMonth: (rule.daysOfTheMonth ?? []).map(\.intValue),
-                                    monthsOfTheYear: (rule.monthsOfTheYear ?? []).map(\.intValue),
-                                    setPositions: (rule.setPositions ?? []).map(\.intValue), end: end)
-    }
-
-    /// Stark's rule, or nil with `unrepresentable` when EventKit has more than one rule or a shape
-    /// Stark cannot hold.
-    static func starkRule(_ rules: [EKRecurrenceRule]?, isAllDay: Bool) -> (RecurrenceRule?, unrepresentable: Bool) {
-        guard let rules, !rules.isEmpty else { return (nil, false) }
-        guard rules.count == 1, let descriptor = descriptor(rules[0], isAllDay: isAllDay),
-              let rule = try? descriptor.asStarkRule() else { return (nil, true) }
-        return (rule, false)
-    }
-
     /// The inclusive last day. Timed items and reminders: 23:59:59 local on it (a start-of-day end
     /// would lose a timed item's last occurrence, spike d). All-day events: local NOON of the day,
     /// whose UTC date is that same day in every zone within +-11:59, because EventKit rewrites an
@@ -704,17 +666,5 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
         let start = calendar.startOfDay(for: day)
         return calendar.date(bySettingHour: isAllDay ? 12 : 23, minute: isAllDay ? 0 : 59,
                              second: isAllDay ? 0 : 59, of: start) ?? day
-    }
-
-    /// The until's calendar day, as local start of day: local for timed items, UTC for all-day
-    /// events (EventKit rewrites their end to 23:59:59Z of the day, spike d).
-    static func untilReadDay(_ date: Date, isAllDay: Bool) -> Date {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = .autoupdatingCurrent
-        guard isAllDay else { return gregorian.startOfDay(for: date) }
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
-        let parts = utc.dateComponents([.year, .month, .day], from: date)
-        return gregorian.date(from: parts) ?? gregorian.startOfDay(for: date)
     }
 }

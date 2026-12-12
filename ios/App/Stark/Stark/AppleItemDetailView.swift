@@ -7,7 +7,8 @@ import StarkKit
 /// so a read-only item can never be handed to `EditItemView`.
 struct AgendaItemDetailSheet: View {
     let item: AgendaItem
-    /// The real today, for an overdue reminder's "N days overdue" suffix; nil shows none.
+    /// The real today, for an overdue reminder's "N days overdue" suffix or "Missed N days"; nil
+    /// shows neither.
     var today: Date? = nil
 
     var body: some View {
@@ -55,7 +56,7 @@ struct AppleItemEditor: View {
                         .padding(Spacing.md)
                 }
             case .loaded(.edit(let details), let item):
-                EditItemView(item: item, details: details, joinRow: row)
+                EditItemView(item: item, details: details, joinRow: row, today: today)
             case .loaded(.readOnly, let item):
                 AppleItemDetailView(item: item, today: today)
             }

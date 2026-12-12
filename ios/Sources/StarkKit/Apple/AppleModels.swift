@@ -44,6 +44,9 @@ public struct AppleSource: Equatable, Sendable {
     /// The row is a repeating Apple reminder (`AppleReminder.isRecurring`); the synthetic
     /// `Reminder` carries no recurrence, so the row's repeat glyph reads this instead.
     public let isRecurringSeries: Bool
+    /// The row is a reminder repeating every single day (`AppleReminder.repeatsEveryDay`); a
+    /// missed one reads "Missed N days".
+    public let repeatsEveryDay: Bool
     /// The row is an event on the Birthdays calendar.
     public let isBirthday: Bool
     /// The contact's birth year, when known (`AppleSnapshot.birthYears`).
@@ -56,7 +59,9 @@ public struct AppleSource: Equatable, Sendable {
     public init(calendarID: String, calendarTitle: String, colorHex: String?, isReminder: Bool,
                 url: String? = nil, isWritable: Bool = true, isRecurringSeries: Bool = false,
                 isBirthday: Bool = false, birthYear: Int? = nil,
-                conferenceLink: ConferenceLink? = nil, timeZoneID: String? = nil) {
+                conferenceLink: ConferenceLink? = nil, timeZoneID: String? = nil,
+                repeatsEveryDay: Bool = false) {
+        self.repeatsEveryDay = repeatsEveryDay
         self.conferenceLink = conferenceLink
         self.timeZoneID = timeZoneID
         self.isBirthday = isBirthday
@@ -123,10 +128,14 @@ public struct AppleReminder: Equatable, Sendable {
     /// later due date or a same-title completed copy mean an earlier occurrence was done
     /// (`DayPlanModel.appleDoneBlock`). The synthetic `Reminder` still carries no recurrence.
     public let isRecurring: Bool
+    /// It repeats every single day (`RecurrenceRule.isEveryDay`); false for a repeat Stark
+    /// cannot represent.
+    public let repeatsEveryDay: Bool
 
     public init(id: String, title: String, notes: String?, due: Date?, dueHasTime: Bool,
                 isCompleted: Bool, completedAt: Date?, priority: Int?, calendar: AppleCalendarInfo,
-                url: String? = nil, isRecurring: Bool = false) {
+                url: String? = nil, isRecurring: Bool = false, repeatsEveryDay: Bool = false) {
+        self.repeatsEveryDay = repeatsEveryDay
         self.isRecurring = isRecurring
         self.id = id
         self.title = title
