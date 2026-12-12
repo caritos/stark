@@ -89,6 +89,14 @@ struct MissedLabelTests {
                                                      recurrence: RecurrenceRule(frequency: .daily)),
                                   calendarID: "list1")
         #expect(original.withStoredItem(details).missedDays(today: today, calendar: calendar) == 1)
+
+        // Planned for tomorrow: applyPlans keeps the row and adds a planned copy.
+        let plan = PlanBlock(reminderID: "apple-r", occurrence: date(9, 22), start: date(9, 24, 10),
+                             minutes: 30)
+        let rows = applyPlans([original], plans: [plan], today: today, calendar: calendar)
+        let planned = rows.filter { $0.plan != nil }
+        #expect(planned.count == 1)
+        #expect(planned.first?.missedDays(today: today, calendar: calendar) == 1)
     }
 
     // MARK: missedLine

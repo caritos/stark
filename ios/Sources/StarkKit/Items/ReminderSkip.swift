@@ -8,11 +8,17 @@ public enum ReminderSkip {
     /// reminder is completed, read-only or not repeating, its repeat can't be represented, repeats
     /// every day (one check covers it) or ends after a count, nothing is left before its end date,
     /// or it is a monthly or yearly repeat on day 29-31 (moving the date would change the day).
+    /// An occurrence whose time of day does not exist (the spring-forward gap) is passed over.
     public static func nextDue(details: ItemDetails, today: Date, calendar: Calendar) -> Date? {
         guard details.isWritable, !details.hasUnrepresentableRepeat,
               let reminder = details.reminder, !reminder.isCompleted,
               let due = reminder.dueDate,
               var rule = reminder.recurrence, !rule.isEveryDay, rule.count == nil else { return nil }
+
+        // Rules are Gregorian, as the expander reads them; only the caller's time zone is used.
+        let zone = calendar.timeZone
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
 
         // The expander counts whole months and years elapsed since its anchor. Anchoring on the
         // first day of the due date's month or year makes that count calendar ones, so the day (and
@@ -36,7 +42,8 @@ public enum ReminderSkip {
             anchor = start
         }
 
-        // One interval past the earliest candidate always holds the next date.
+        // One interval past the earliest candidate holds the next date; a second one covers it
+        // falling in the spring-forward gap.
         let unit: Calendar.Component = switch rule.frequency {
         case .daily: .day
         case .weekly: .weekOfYear
@@ -44,15 +51,18 @@ public enum ReminderSkip {
         case .yearly: .year
         }
         let from = max(due, calendar.startOfDay(for: today))
-        guard let to = calendar.date(byAdding: unit, value: rule.interval + 1, to: from) else { return nil }
+        guard let to = calendar.date(byAdding: unit, value: 2 * rule.interval + 1, to: from) else { return nil }
         let time = calendar.dateComponents([.hour, .minute, .second], from: due)
         return OccurrenceExpander.occurrences(anchor: anchor, rule: rule, exceptionDates: [],
                                               in: from...to, timeZone: calendar.timeZone)
             .lazy
             // A day-by-day walk drifts after a daylight-saving gap: put the due's own time back.
-            .compactMap {
-                calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,
-                              second: time.second ?? 0, of: $0)
+            .compactMap { day -> Date? in
+                guard let date = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,
+                                               second: time.second ?? 0, of: day),
+                      calendar.component(.hour, from: date) == time.hour,
+                      calendar.component(.minute, from: date) == time.minute else { return nil }
+                return date
             }
             .first { $0 > due }
     }

@@ -654,7 +654,6 @@ nonisolated final class AppleItemRepository: ItemRepository, @unchecked Sendable
                                 setPositions: numbers(descriptor.setPositions), end: end)
     }
 
-    /// Nil for shapes the descriptor has no field for (weeks or days of the year).
     /// The inclusive last day. Timed items and reminders: 23:59:59 local on it (a start-of-day end
     /// would lose a timed item's last occurrence, spike d). All-day events: local NOON of the day,
     /// whose UTC date is that same day in every zone within +-11:59, because EventKit rewrites an

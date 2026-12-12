@@ -65,7 +65,7 @@ public actor WatchCommandHandler {
         if let reply = replies[envelope.id] { return reply }
         if let running = inFlight[envelope.id] { return await running.value }
         if applied.contains(envelope.id) { return .done(notice: nil, warning: nil) }
-        let task = Task { await self.apply(envelope.command) }
+        let task = Task { await self.apply(envelope.command, sentAt: envelope.sentAt) }
         inFlight[envelope.id] = task
         let reply = await task.value
         inFlight[envelope.id] = nil
@@ -77,12 +77,14 @@ public actor WatchCommandHandler {
         return reply
     }
 
-    private func apply(_ command: WatchCommand) async -> WatchReply {
+    /// A queued command can arrive a day late, so a completion is judged as of when it was sent
+    /// (never later than now): yesterday's check must not finish today's occurrence.
+    private func apply(_ command: WatchCommand, sentAt: Date) async -> WatchReply {
         do {
             switch command {
             case let .complete(identifier, externalID, occurrence):
                 let ref = AppleItemRef(kind: .reminder, identifier: identifier, externalID: externalID)
-                try await completeReminder(ref, on: occurrence, repository: repository, now: now(),
+                try await completeReminder(ref, on: occurrence, repository: repository, now: min(sentAt, now()),
                                            calendar: Calendar(identifier: .gregorian))
                 return .done(notice: nil, warning: nil)
             case .add(let draft):

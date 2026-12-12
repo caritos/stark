@@ -329,7 +329,7 @@ struct EditItemView: View {
     /// "Missed N days" for a missed every-day reminder, as its row reads.
     private var missedLine: String? {
         guard let today else { return nil }
-        return item.missedLine(today: today, time: AgendaFormat.time)
+        return item.missedLine(today: today, time: { AgendaFormat.time($0) })
     }
 
     /// Reminder, not completed.
@@ -419,7 +419,8 @@ struct EditItemView: View {
             let occurrence = item.occurrence
             perform { try await $0.skipEvent(id: event.id, on: occurrence) }
         case .reminder(let reminder):
-            perform { try await $0.removeReminderOccurrence(id: reminder.id) }
+            let occurrence = item.occurrence
+            perform { try await $0.removeReminderOccurrence(id: reminder.id, occurrence: occurrence) }
         }
     }
 

@@ -45,7 +45,7 @@ private actor SpyRepository: ItemRepository {
         try await inner.complete(ref, on: date)
     }
     func uncomplete(_ ref: AppleItemRef) async throws { try await inner.uncomplete(ref) }
-    func writableCalendars() async throws -> [AppleCalendarInfo] { try await inner.writableCalendars() }
+    func writableCalendars() async throws -> [AppleCalendarInfo] { await inner.writableCalendars() }
     func addBatch(events: [(event: NewEvent, calendarID: String)],
                   reminders: [(reminder: NewReminder, listID: String)]) async throws -> [AppleItemRef] {
         try await inner.addBatch(events: events, reminders: reminders)
@@ -217,6 +217,34 @@ struct ReminderCompletionTests {
         let h = try await seed(due: date(day, 8), now: date(day + 1, 7))
         try await complete(h.spy, h.ref, on: date(day, 8), now: date(day + 1, 7), calendar: newYork)
         #expect(await h.spy.patchedDues == [date(day + 1, 8)])
+    }
+
+    @Test("a due time in the skipped spring-forward hour is not moved")
+    func skippedHour() async throws {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
+            newYork.date(from: DateComponents(year: 2027, month: 3, day: day, hour: hour, minute: minute))!
+        }
+        // 2:30 does not exist on Mar 14, 2027.
+        let h = try await seed(due: date(13, 2, 30), now: date(14, 1, 0))
+        try await complete(h.spy, h.ref, on: date(13, 2, 30), now: date(14, 1, 0), calendar: newYork)
+        #expect(await h.spy.patchedDues.isEmpty)
+        #expect(await h.spy.completions == [date(13, 2, 30)])
+    }
+
+    @Test("a watch check queued since yesterday leaves today's occurrence open")
+    func queuedWatchCheck() async throws {
+        let h = try await seed(due: Self.at(23, 8))
+        let handler = WatchCommandHandler(repository: h.spy, destinations: { (nil, nil) },
+                                          applied: InMemoryAppliedIDStore(), now: { Self.at(24, 7) })
+        let reply = await handler.handle(WatchEnvelope(
+            id: UUID(), sentAt: Self.at(23, 10),
+            command: .complete(identifier: h.ref.identifier, externalID: nil, occurrence: Self.at(23, 8))))
+        #expect(reply == .done(notice: nil, warning: nil))
+        #expect(await h.spy.patchedDues.isEmpty)
+        #expect(try await h.fake.details(h.ref).reminder?.dueDate == Self.at(24, 8))
+        #expect(try await h.fake.details(h.ref).reminder?.isCompleted == false)
     }
 
     @MainActor

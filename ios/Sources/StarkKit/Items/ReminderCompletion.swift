@@ -28,7 +28,8 @@ func completeReminder(_ ref: AppleItemRef, on date: Date, repository: any ItemRe
 }
 
 /// The due date to move from and to, or nil when the plain complete is already right. A repeat that
-/// ends by count, or ended before today, is never moved.
+/// ends by count, or ended before today, is never moved, nor is one whose time of day does not exist
+/// today (the spring-forward gap): saving a shifted time would change the whole series.
 private func moveToToday(_ details: ItemDetails, now: Date, calendar: Calendar) -> (missed: Date, today: Date)? {
     let startOfToday = calendar.startOfDay(for: now)
     guard details.isWritable, !details.hasUnrepresentableRepeat, details.dueHasTime,
@@ -39,6 +40,8 @@ private func moveToToday(_ details: ItemDetails, now: Date, calendar: Calendar) 
     let time = calendar.dateComponents([.hour, .minute, .second], from: due)
     guard let today = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,
                                     second: time.second ?? 0, of: now),
+          calendar.component(.hour, from: today) == time.hour,
+          calendar.component(.minute, from: today) == time.minute,
           today > now else { return nil }
     return (due, today)
 }

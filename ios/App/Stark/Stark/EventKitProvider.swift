@@ -228,6 +228,7 @@ nonisolated final class EventKitProvider: AppleItemProvider, @unchecked Sendable
 /// EventKit's rule to Stark's. Here rather than in `AppleItemRepository` because the widget target
 /// compiles this file (for `repeatsEveryDay`) but not the repository, which also uses these.
 nonisolated extension EventKitProvider {
+    /// Nil for shapes the descriptor has no field for (weeks or days of the year).
     static func descriptor(_ rule: EKRecurrenceRule, isAllDay: Bool) -> RecurrenceDescriptor? {
         guard (rule.weeksOfTheYear ?? []).isEmpty, (rule.daysOfTheYear ?? []).isEmpty else { return nil }
         let frequency: RecurrenceDescriptor.Frequency

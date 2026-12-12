@@ -59,6 +59,30 @@ struct ReminderSkipTests {
         #expect(next(Self.at(2026, 12, 20), Self.weekly) == Self.at(2026, 12, 27))
     }
 
+    @Test("a Persian, Islamic or Hebrew phone calendar gives the Gregorian dates",
+          arguments: [Calendar.Identifier.persian, .islamicUmmAlQura, .hebrew])
+    func otherPhoneCalendar(identifier: Calendar.Identifier) {
+        var phone = Calendar(identifier: identifier)
+        phone.timeZone = .current
+        #expect(next(Self.at(2026, 12, 11), RecurrenceRule(frequency: .monthly), calendar: phone)
+            == Self.at(2027, 1, 11))
+        #expect(next(Self.at(2026, 12, 11), RecurrenceRule(frequency: .yearly), calendar: phone)
+            == Self.at(2027, 12, 11))
+        #expect(next(Self.at(2026, 12, 11), Self.weekly, calendar: phone) == Self.at(2026, 12, 18))
+    }
+
+    /// New York: 2:30 does not exist on Mar 14, 2027.
+    @Test("an occurrence in the skipped spring-forward hour is passed over, never shifted")
+    func springForwardGap() {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        let due = Self.at(2027, 3, 7, 2, 30, in: newYork)
+        let today = Self.at(2027, 3, 8, 12, 0, in: newYork)
+        #expect(next(due, Self.weekly, today: today, calendar: newYork) == Self.at(2027, 3, 21, 2, 30, in: newYork))
+        let ends = RecurrenceRule(frequency: .weekly, until: Self.at(2027, 3, 14, 0, 0, in: newYork))
+        #expect(next(due, ends, today: today, calendar: newYork) == nil)
+    }
+
     @Test("a date-only due stays at midnight")
     func dateOnly() {
         #expect(next(Self.at(2026, 12, 11, 0, 0), Self.weekly) == Self.at(2026, 12, 18, 0, 0))
@@ -170,10 +194,29 @@ struct ReminderSkipTests {
         let h = try await makeRouter(due: Self.at(2026, 12, 11), rule: Self.weekly)
         var writes = 0
         h.router.onDidWrite = { writes += 1 }
-        try await h.router.removeReminderOccurrence(id: "apple-\(h.ref.identifier)", today: Self.today)
+        try await h.router.removeReminderOccurrence(id: "apple-\(h.ref.identifier)",
+                                                    occurrence: Self.at(2026, 12, 11), today: Self.today)
         #expect(await h.spy.patches == [ReminderPatch(due: .set(Self.at(2026, 12, 18)))])
         #expect(await h.spy.otherWrites == 0)
         #expect(writes == 1)
+    }
+
+    @MainActor
+    @Test("a sheet showing an older occurrence than the stored one writes nothing")
+    func routerRefusesStaleSheet() async throws {
+        // Already moved on to Dec 18; the sheet still shows Dec 11.
+        let h = try await makeRouter(due: Self.at(2026, 12, 18), rule: Self.weekly)
+        var writes = 0
+        h.router.onDidWrite = { writes += 1 }
+        await #expect {
+            try await h.router.removeReminderOccurrence(id: "apple-\(h.ref.identifier)",
+                                                        occurrence: Self.at(2026, 12, 11), today: Self.today)
+        } throws: { error in
+            if case ItemRouterError.unsupported = error { true } else { false }
+        }
+        #expect(await h.spy.patches.isEmpty)
+        #expect(await h.spy.otherWrites == 0)
+        #expect(writes == 0)
     }
 
     @MainActor
@@ -184,7 +227,8 @@ struct ReminderSkipTests {
         var writes = 0
         h.router.onDidWrite = { writes += 1 }
         await #expect {
-            try await h.router.removeReminderOccurrence(id: "apple-\(h.ref.identifier)", today: Self.today)
+            try await h.router.removeReminderOccurrence(id: "apple-\(h.ref.identifier)",
+                                                    occurrence: Self.at(2026, 12, 11), today: Self.today)
         } throws: { error in
             if case ItemRouterError.unsupported = error { true } else { false }
         }

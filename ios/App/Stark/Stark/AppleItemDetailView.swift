@@ -139,8 +139,8 @@ struct AppleItemDetailView: View {
         return link
     }
 
-    /// The day line, e.g. "Monday, Nov 16". An overdue reminder's time line already names its
-    /// missed date, so it gets no separate day line.
+    /// The day line, e.g. "Monday, Nov 16". An overdue reminder gets none: its time line names the
+    /// missed date, or, for an every-day one, reads "Missed N days" with no date.
     private var dayLine: String? {
         if item.isOverdue { return nil }
         // An undated reminder's occurrence is a sentinel, never shown.
@@ -154,7 +154,8 @@ struct AppleItemDetailView: View {
 
     var body: some View {
         // The agenda row's own time line, so the detail reads exactly like the row (an overdue
-        // reminder keeps the accent "Sep 19 at 6:00 AM · 3 days overdue").
+        // reminder keeps the accent "Sep 19 at 6:00 AM · 3 days overdue", an every-day one
+        // "6:00 AM · Missed 3 days").
         let timeLine = AgendaRowView(item: item, today: today).timeLine
         NavigationStack {
             List {

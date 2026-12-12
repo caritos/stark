@@ -240,7 +240,7 @@ struct AgendaRowView: View {
     /// An overdue every-day reminder's "Missed N days" (with its time), else nil.
     private var missedText: String? {
         guard case .reminder = item.kind, let today else { return nil }
-        return item.missedLine(today: today, time: AgendaFormat.time)
+        return item.missedLine(today: today, time: { AgendaFormat.time($0) })
     }
 
     /// The overdue label for an overdue reminder row, as the unplanned row shows it.

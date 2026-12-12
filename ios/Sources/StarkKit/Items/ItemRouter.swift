@@ -232,10 +232,15 @@ public final class ItemRouter {
     }
 
     /// Apple Reminders can't skip one occurrence, so this moves the due date to the series' next
-    /// date (`ReminderSkip.nextDue`) and writes nothing else; `.unsupported` when there is none.
-    public func removeReminderOccurrence(id: String, today: Date = Date()) async throws {
+    /// date (`ReminderSkip.nextDue`) and writes nothing else; `.unsupported` when there is none, or
+    /// when the reminder has already moved past `occurrence` (the one the caller shows).
+    public func removeReminderOccurrence(id: String, occurrence: Date, today: Date = Date()) async throws {
         let ref = try Self.appleRef(id, .reminder)
         let details = try await apple { try await repository.details(ref) }
+        if let due = details.reminder?.dueDate,
+           calendar.startOfDay(for: due) > calendar.startOfDay(for: occurrence) {
+            throw ItemRouterError.unsupported("This reminder has already moved to a later date.")
+        }
         guard let next = ReminderSkip.nextDue(details: details, today: today, calendar: calendar) else {
             throw ItemRouterError.unsupported("This occurrence can't be removed.")
         }
