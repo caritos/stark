@@ -6,6 +6,7 @@ Moved out of CLAUDE.md on 2026-12-02 (it was 156k chars, over the 150k limit). C
 
 - **Done**: see **Missed repeating reminders** in `docs/ios-feature-notes.md`. `swift test` 1389 pass; simulator against real EventKit: the label shows; a timed daily miss checked off before its time (twice, as the pending timer does) left one completed copy for today and the next one tomorrow with its alert moved; a weekly miss removed moved 12/11 to 12/18.
 - **Not yet verified on device**: whether Apple alerts again for an overdue daily reminder; how Reminders shows a moved date and alert; a check from the Watch; Remove This Occurrence by tapping the button (the router call was driven, not the button).
+- **Shipped**: v3.0.5 (build 64) to TestFlight; website FAQ deployed (build 20261212-422d6ae).
 - **Deferred**: "Missed N days" on the widget, Watch, Search and Weekly Review; weekly-every-2+-weeks next date may differ from Apple's with a non-Sunday week start.
 
 ## Leftovers from #124 (2026-12-08, issue #125)
