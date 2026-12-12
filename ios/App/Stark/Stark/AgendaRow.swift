@@ -19,8 +19,8 @@ struct AgendaRowView: View {
     /// A completion the user has started but that hasn't been committed yet (the 2.5s undo
     /// window, see `PendingCompletions`). It looks exactly like a completed reminder.
     var isPending = false
-    /// The real today, for the overdue row's "N days overdue" suffix. Nil (Search, Weekly Review)
-    /// shows no suffix.
+    /// The real today, for the overdue row's "N days overdue" suffix and an every-day reminder's
+    /// "Missed N days". Nil (Search, Weekly Review) shows neither.
     var today: Date? = nil
 
     private static let markerSize: CGFloat = 16
@@ -175,9 +175,11 @@ struct AgendaRowView: View {
     }
 
     /// What the time line draws: an overdue reminder shows only its missed date and time (red);
-    /// the "N days overdue" text stays in `timeLine` for VoiceOver and the detail sheet.
+    /// the "N days overdue" text stays in `timeLine` for VoiceOver and the detail sheet. An
+    /// every-day reminder draws "Missed N days" as `timeLine` says it.
     private func drawnTimeText(_ line: (text: String, isAccent: Bool)) -> String {
-        guard line.isAccent, case .reminder = item.kind, item.isOverdue, planLines == nil else { return line.text }
+        guard line.isAccent, case .reminder = item.kind, item.isOverdue, planLines == nil,
+              missedText == nil else { return line.text }
         return AgendaFormat.overdueLabel(item.occurrence)
     }
 
@@ -235,9 +237,16 @@ struct AgendaRowView: View {
         return location
     }
 
+    /// An overdue every-day reminder's "Missed N days" (with its time), else nil.
+    private var missedText: String? {
+        guard case .reminder = item.kind, let today else { return nil }
+        return item.missedLine(today: today, time: { AgendaFormat.time($0) })
+    }
+
     /// The overdue label for an overdue reminder row, as the unplanned row shows it.
     private var overdueText: String? {
         guard case .reminder = item.kind, item.isOverdue else { return nil }
+        if let missedText { return missedText }
         var text = AgendaFormat.overdueLabel(item.occurrence)
         if let today, let days = item.daysOverdue(today: today) {
             text += " · \(OverdueLabel.text(daysOverdue: days))"
@@ -264,13 +273,7 @@ struct AgendaRowView: View {
             case nil: return nil
             }
         case .reminder:
-            if item.isOverdue {
-                var text = AgendaFormat.overdueLabel(item.occurrence)
-                if let today, let days = item.daysOverdue(today: today) {
-                    text += " · \(OverdueLabel.text(daysOverdue: days))"
-                }
-                return (text, true)
-            }
+            if let overdueText { return (overdueText, true) }
             if item.isCompleted, let note = item.completionNote { return (note, false) }
             // An undated Apple reminder's occurrence is a sentinel: no time of day to show.
             if item.isUndatedApple { return nil }

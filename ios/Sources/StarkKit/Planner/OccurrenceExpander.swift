@@ -6,9 +6,11 @@ public enum OccurrenceExpander {
         anchor: Date,
         rule: RecurrenceRule?,
         exceptionDates: [Date],
-        in range: ClosedRange<Date>
+        in range: ClosedRange<Date>,
+        timeZone: TimeZone = .current
     ) -> [Date] {
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
 
         guard let rule else {
             return range.contains(anchor) ? [anchor] : []

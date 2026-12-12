@@ -185,7 +185,8 @@ nonisolated final class EventKitProvider: AppleItemProvider, @unchecked Sendable
             priority: reminder.priority == 0 ? nil : reminder.priority,
             calendar: info(ekCalendar, isReminderList: true),
             url: reminder.url?.absoluteString,
-            isRecurring: reminder.hasRecurrenceRules)
+            isRecurring: reminder.hasRecurrenceRules,
+            repeatsEveryDay: starkRule(reminder.recurrenceRules, isAllDay: false).0?.isEveryDay == true)
     }
 
     // MARK: - Shared mapping
@@ -219,5 +220,62 @@ nonisolated final class EventKitProvider: AppleItemProvider, @unchecked Sendable
         case .notDetermined: return .notAsked
         @unknown default: return .denied
         }
+    }
+}
+
+// MARK: - Reading a repeat rule
+
+/// EventKit's rule to Stark's. Here rather than in `AppleItemRepository` because the widget target
+/// compiles this file (for `repeatsEveryDay`) but not the repository, which also uses these.
+nonisolated extension EventKitProvider {
+    /// Nil for shapes the descriptor has no field for (weeks or days of the year).
+    static func descriptor(_ rule: EKRecurrenceRule, isAllDay: Bool) -> RecurrenceDescriptor? {
+        guard (rule.weeksOfTheYear ?? []).isEmpty, (rule.daysOfTheYear ?? []).isEmpty else { return nil }
+        let frequency: RecurrenceDescriptor.Frequency
+        switch rule.frequency {
+        case .daily: frequency = .daily
+        case .weekly: frequency = .weekly
+        case .monthly: frequency = .monthly
+        case .yearly: frequency = .yearly
+        @unknown default: return nil
+        }
+        var days: [RecurrenceDescriptor.DayOfWeek] = []
+        for day in rule.daysOfTheWeek ?? [] {
+            guard let weekday = Weekday(rawValue: day.dayOfTheWeek.rawValue - 1) else { return nil }
+            days.append(RecurrenceDescriptor.DayOfWeek(weekday, weekNumber: day.weekNumber == 0 ? nil : day.weekNumber))
+        }
+        var end = RecurrenceDescriptor.End.never
+        if let ruleEnd = rule.recurrenceEnd {
+            if ruleEnd.occurrenceCount > 0 {
+                end = .count(ruleEnd.occurrenceCount)
+            } else if let date = ruleEnd.endDate {
+                end = .until(untilReadDay(date, isAllDay: isAllDay))
+            }
+        }
+        return RecurrenceDescriptor(frequency: frequency, interval: rule.interval, daysOfTheWeek: days,
+                                    daysOfTheMonth: (rule.daysOfTheMonth ?? []).map(\.intValue),
+                                    monthsOfTheYear: (rule.monthsOfTheYear ?? []).map(\.intValue),
+                                    setPositions: (rule.setPositions ?? []).map(\.intValue), end: end)
+    }
+
+    /// Stark's rule, or nil with `unrepresentable` when EventKit has more than one rule or a shape
+    /// Stark cannot hold.
+    static func starkRule(_ rules: [EKRecurrenceRule]?, isAllDay: Bool) -> (RecurrenceRule?, unrepresentable: Bool) {
+        guard let rules, !rules.isEmpty else { return (nil, false) }
+        guard rules.count == 1, let descriptor = descriptor(rules[0], isAllDay: isAllDay),
+              let rule = try? descriptor.asStarkRule() else { return (nil, true) }
+        return (rule, false)
+    }
+
+    /// The until's calendar day, as local start of day: local for timed items, UTC for all-day
+    /// events (EventKit rewrites their end to 23:59:59Z of the day, spike d).
+    static func untilReadDay(_ date: Date, isAllDay: Bool) -> Date {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = .autoupdatingCurrent
+        guard isAllDay else { return gregorian.startOfDay(for: date) }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let parts = utc.dateComponents([.year, .month, .day], from: date)
+        return gregorian.date(from: parts) ?? gregorian.startOfDay(for: date)
     }
 }

@@ -5,9 +5,10 @@ import StarkKit
 /// Edit sheet for one writable Apple item, opened by `AppleItemEditor` once the stored item
 /// (`details`) is loaded. Editable fields (title, date, all-day, end for timed events, repeat,
 /// repeat end, notes, location and URL for events, priority for reminders) are committed only by
-/// Save; the action buttons act immediately and dismiss. Reminders show Done / Delete (no Skip:
-/// Apple Reminders can't skip one occurrence); events show Remove This Occurrence (a series) /
-/// Open Link (for an http/https URL, does not dismiss) / Delete.
+/// Save; the action buttons act immediately and dismiss. Reminders show Remove This Occurrence (a
+/// repeat with a next date to move to, `ReminderSkip`; never an every-day one) / Done / Delete;
+/// events show Remove This Occurrence (a series) / Open Link (for an http/https URL, does not
+/// dismiss) / Delete.
 ///
 /// The Event / Reminder switch above the form converts the item (issue #116): the form switches
 /// to the other kind's fields at once, but nothing is stored until Save, which replaces the item
@@ -29,6 +30,8 @@ struct EditItemView: View {
     /// The agenda row the sheet was opened from, for the join button and time zone card (they
     /// need the tapped occurrence's own times); nil shows neither.
     var joinRow: AgendaItem? = nil
+    /// The real today, for an every-day reminder's "Missed N days"; nil shows none.
+    var today: Date? = nil
 
     /// The editable fields; the logic that turns them back into an item is StarkKit's.
     @State private var form: ItemEditForm
@@ -48,7 +51,8 @@ struct EditItemView: View {
     private enum Field { case title, location, url, notes }
     @FocusState private var focusedField: Field?
 
-    init(item: AgendaItem, details: ItemDetails, joinRow: AgendaItem? = nil) {
+    init(item: AgendaItem, details: ItemDetails, joinRow: AgendaItem? = nil, today: Date? = nil) {
+        self.today = today
         self.item = item
         self.joinRow = joinRow
         self.details = details
@@ -96,6 +100,12 @@ struct EditItemView: View {
                                                   components: form.allDay ? .date : .dateAndTime)
                         }
                         Toggle("All day", isOn: $form.allDay)
+                    }
+                } footer: {
+                    if !isConverting, let missedLine {
+                        Text(missedLine)
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(Color.red)
                     }
                 }
                 .listRowBackground(Colors.card)
@@ -316,13 +326,19 @@ struct EditItemView: View {
         return link
     }
 
+    /// "Missed N days" for a missed every-day reminder, as its row reads.
+    private var missedLine: String? {
+        guard let today else { return nil }
+        return item.missedLine(today: today, time: { AgendaFormat.time($0) })
+    }
+
     /// Reminder, not completed.
     private var showsDone: Bool {
         if case .reminder(let reminder) = item.kind { return !reminder.isCompleted }
         return false
     }
 
-    /// Remove This Occurrence, for recurring events only.
+    /// Remove This Occurrence, for a recurring event or a reminder with a next date.
     private var showsRemoveOccurrence: Bool {
         ItemDeletePrompt.offersRemoveOccurrence(item, details: details)
     }
@@ -396,11 +412,16 @@ struct EditItemView: View {
         perform { try await $0.complete(id: reminder.id, on: occurrence) }
     }
 
-    /// "Remove This Occurrence" (events only: Apple Reminders can't skip one occurrence).
+    /// "Remove This Occurrence": an event's occurrence is deleted; a reminder's due date moves on.
     private func skipOccurrence() {
-        guard case .event(let event) = item.kind else { return }
-        let occurrence = item.occurrence
-        perform { try await $0.skipEvent(id: event.id, on: occurrence) }
+        switch item.kind {
+        case .event(let event):
+            let occurrence = item.occurrence
+            perform { try await $0.skipEvent(id: event.id, on: occurrence) }
+        case .reminder(let reminder):
+            let occurrence = item.occurrence
+            perform { try await $0.removeReminderOccurrence(id: reminder.id, occurrence: occurrence) }
+        }
     }
 
     private func delete() {

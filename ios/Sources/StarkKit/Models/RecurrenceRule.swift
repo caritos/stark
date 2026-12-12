@@ -34,3 +34,12 @@ public struct RecurrenceRule: Equatable, Codable, Sendable {
         self.until = until
     }
 }
+
+extension RecurrenceRule {
+    /// Repeats every single day: daily, every 1, with no by-day, month-day, positional or month
+    /// parts. An end (`count`, `until`) does not change that.
+    public var isEveryDay: Bool {
+        frequency == .daily && interval == 1 && (byDay ?? []).isEmpty && (byMonthDay ?? []).isEmpty
+            && (byPositionalDay ?? []).isEmpty && (byMonth ?? []).isEmpty
+    }
+}

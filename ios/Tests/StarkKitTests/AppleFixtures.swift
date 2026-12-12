@@ -45,10 +45,10 @@ enum AppleFixtures {
                          due: Date? = nil, dueHasTime: Bool = true, isCompleted: Bool? = nil,
                          completedAt: Date? = nil, priority: Int? = nil,
                          calendar: AppleCalendarInfo = AppleFixtures.list(), url: String? = nil,
-                         isRecurring: Bool = false) -> AppleReminder {
+                         isRecurring: Bool = false, repeatsEveryDay: Bool = false) -> AppleReminder {
         AppleReminder(id: id, title: title, notes: notes, due: due, dueHasTime: dueHasTime,
                       isCompleted: isCompleted ?? (completedAt != nil), completedAt: completedAt, priority: priority,
-                      calendar: calendar, url: url, isRecurring: isRecurring)
+                      calendar: calendar, url: url, isRecurring: isRecurring, repeatsEveryDay: repeatsEveryDay)
     }
 
     /// A reminder written the way the planner tests think of a task: `due` at local midnight is
