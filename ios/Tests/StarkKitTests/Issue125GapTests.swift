@@ -31,7 +31,7 @@ struct Issue125GapTests {
         #expect(find(events, "gym").map(\.occurrence) == [today])
     }
 
-    @Test("Remove This Occurrence is offered for a repeating event only")
+    @Test("Remove This Occurrence: a repeating event, or a repeating reminder with a next date")
     func removeOccurrenceRule() {
         let rows = mergeAppleItems(
             snapshot: AppleSnapshot(events: [AppleFixtures.event("e")],
@@ -44,5 +44,9 @@ struct Issue125GapTests {
         let series = ItemDetails(calendarID: "cal", hasUnrepresentableRepeat: true)
         #expect(ItemDeletePrompt.offersRemoveOccurrence(event, details: series))
         #expect(!ItemDeletePrompt.offersRemoveOccurrence(reminder, details: series))
+        let weekly = ItemDetails(reminder: Reminder(id: "r", title: "Bins", dueDate: today,
+                                                    recurrence: RecurrenceRule(frequency: .weekly)),
+                                 calendarID: "cal")
+        #expect(ItemDeletePrompt.offersRemoveOccurrence(reminder, details: weekly, today: today))
     }
 }

@@ -212,8 +212,7 @@ public final class ItemRouter {
     // MARK: Complete / skip
 
     /// A recurring reminder moves to its next date (Apple's rule); a missed every-day one is done
-    /// for today (`completeReminder`). There is no reminder skip: Apple Reminders can't skip one
-    /// occurrence.
+    /// for today (`completeReminder`).
     public func complete(id: String, on date: Date, now: Date = Date()) async throws {
         let ref = try Self.appleRef(id, .reminder)
         try await appleWrite {
@@ -230,6 +229,17 @@ public final class ItemRouter {
     public func skipEvent(id: String, on date: Date) async throws {
         let ref = try Self.appleRef(id, .event)
         try await appleWrite { try await repository.deleteOccurrence(ref, on: date) }
+    }
+
+    /// Apple Reminders can't skip one occurrence, so this moves the due date to the series' next
+    /// date (`ReminderSkip.nextDue`) and writes nothing else; `.unsupported` when there is none.
+    public func removeReminderOccurrence(id: String, today: Date = Date()) async throws {
+        let ref = try Self.appleRef(id, .reminder)
+        let details = try await apple { try await repository.details(ref) }
+        guard let next = ReminderSkip.nextDue(details: details, today: today, calendar: calendar) else {
+            throw ItemRouterError.unsupported("This occurrence can't be removed.")
+        }
+        try await appleWrite { try await repository.update(ref, reminder: ReminderPatch(due: .set(next))) }
     }
 
     /// `ref` with its external id: as given, else read once from the repository (nothing cached).
