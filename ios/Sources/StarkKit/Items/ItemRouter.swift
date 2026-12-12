@@ -211,11 +211,14 @@ public final class ItemRouter {
 
     // MARK: Complete / skip
 
-    /// A recurring reminder moves to its next date (Apple's rule). There is no reminder skip:
-    /// Apple Reminders can't skip one occurrence.
-    public func complete(id: String, on date: Date) async throws {
+    /// A recurring reminder moves to its next date (Apple's rule); a missed every-day one is done
+    /// for today (`completeReminder`). There is no reminder skip: Apple Reminders can't skip one
+    /// occurrence.
+    public func complete(id: String, on date: Date, now: Date = Date()) async throws {
         let ref = try Self.appleRef(id, .reminder)
-        try await appleWrite { try await repository.complete(ref, on: date) }
+        try await appleWrite {
+            try await completeReminder(ref, on: date, repository: repository, now: now, calendar: calendar)
+        }
     }
 
     public func uncomplete(id: String) async throws {

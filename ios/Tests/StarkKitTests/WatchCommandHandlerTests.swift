@@ -38,7 +38,9 @@ struct WatchCommandHandlerTests {
     static func handler(_ repository: FakeItemRepository,
                         calendar: AppleCalendarInfo? = home, list: AppleCalendarInfo? = inbox,
                         applied: AppliedIDStore = InMemoryAppliedIDStore()) -> WatchCommandHandler {
-        WatchCommandHandler(repository: repository, destinations: { (calendar, list) }, applied: applied)
+        let now = date(2026, 11, 24, 7)
+        return WatchCommandHandler(repository: repository, destinations: { (calendar, list) }, applied: applied,
+                                   now: { now })
     }
 
     static func envelope(_ command: WatchCommand) -> WatchEnvelope {

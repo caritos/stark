@@ -44,6 +44,7 @@ public actor WatchCommandHandler {
     private let repository: ItemRepository
     private let destinations: @Sendable () async -> (calendar: AppleCalendarInfo?, list: AppleCalendarInfo?)
     private let applied: AppliedIDStore
+    private let now: @Sendable () -> Date
     /// Replies of envelopes applied in this launch, so a redelivery answers the same.
     private var replies: [UUID: WatchReply] = [:]
     /// Envelopes being applied: the same id arriving meanwhile waits for that work (actor
@@ -52,10 +53,12 @@ public actor WatchCommandHandler {
 
     public init(repository: ItemRepository,
                 destinations: @escaping @Sendable () async -> (calendar: AppleCalendarInfo?, list: AppleCalendarInfo?),
-                applied: AppliedIDStore) {
+                applied: AppliedIDStore,
+                now: @escaping @Sendable () -> Date = { Date() }) {
         self.repository = repository
         self.destinations = destinations
         self.applied = applied
+        self.now = now
     }
 
     public func handle(_ envelope: WatchEnvelope) async -> WatchReply {
@@ -79,7 +82,8 @@ public actor WatchCommandHandler {
             switch command {
             case let .complete(identifier, externalID, occurrence):
                 let ref = AppleItemRef(kind: .reminder, identifier: identifier, externalID: externalID)
-                try await repository.complete(ref, on: occurrence)
+                try await completeReminder(ref, on: occurrence, repository: repository, now: now(),
+                                           calendar: Calendar(identifier: .gregorian))
                 return .done(notice: nil, warning: nil)
             case .add(let draft):
                 return try await add(draft)
