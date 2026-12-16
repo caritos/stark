@@ -71,7 +71,9 @@ if [ "$HOST" -eq 0 ]; then
     [ ! -e "$old" ] && ok "no root $old (it lives under web/)" || bad "root $old still exists"
   done
 fi
-if [ -d docs ]; then
+if [ "$HOST" -eq 1 ]; then
+  ok "host mode ($MARKER): the host owns docs/; its entries not checked"
+elif [ -d docs ]; then
   have_docs="$(ls -A docs | sorted_set)"
   { [ "$have_docs" = "superpowers" ] || [ "$have_docs" = "logo.jpg superpowers" ]; } \
     && ok "docs/ holds only superpowers/ (design history) and the starter's logo.jpg" \
@@ -137,8 +139,15 @@ done
 [ "$ign" -eq 1 ] && ok "node_modules/ and the e2e outputs are ignored" || bad ".gitignore misses node_modules or the e2e output directories"
 nm="$(git ls-files | grep -E '(^|/)node_modules(/|$)')"
 [ -z "$nm" ] && ok "no tracked node_modules directory" || bad "node_modules tracked: $nm"
-tracked_ignored="$(git ls-files -ci --exclude-standard)"
-[ -z "$tracked_ignored" ] && ok "no tracked file is ignored" || bad "tracked but ignored: $tracked_ignored"
+# In host mode only the trees the starter installs are checked (web/ and .claude/): the host's own
+# tracked files outside them (a mobile/eas.json, design notes) are its business.
+if [ "$HOST" -eq 1 ]; then
+  tracked_ignored="$(git ls-files -ci --exclude-standard -- web .claude)"
+  [ -z "$tracked_ignored" ] && ok "host mode: no tracked file under web/ or .claude/ is ignored" || bad "tracked but ignored: $tracked_ignored"
+else
+  tracked_ignored="$(git ls-files -ci --exclude-standard)"
+  [ -z "$tracked_ignored" ] && ok "no tracked file is ignored" || bad "tracked but ignored: $tracked_ignored"
+fi
 
 # web/api is Go only: frontend files live in web/src or web/public. The generated, ignored embed tree
 # (web/api/embed/{pages,static,spa}) is not tracked, so it passes.
@@ -224,11 +233,11 @@ if [ -z "${LAYOUT_TEST_INNER:-}" ]; then
   }
   inner() { (cd "$WORK/c" && LAYOUT_TEST_INNER=1 bash web/scripts/layout.test.sh >/dev/null 2>&1); }
   expect_fail() { # <label> <file> <line>
-    make_copy && printf '%s\n' "$3" >> "$WORK/c/$2" && git -C "$WORK/c" add -A
+    make_copy && mkdir -p "$(dirname "$WORK/c/$2")" && printf '%s\n' "$3" >> "$WORK/c/$2" && git -C "$WORK/c" add -A
     if inner; then bad "guard did not flag: $1"; else ok "guard flags: $1"; fi
   }
   expect_pass() {
-    make_copy && printf '%s\n' "$3" >> "$WORK/c/$2" && git -C "$WORK/c" add -A
+    make_copy && mkdir -p "$(dirname "$WORK/c/$2")" && printf '%s\n' "$3" >> "$WORK/c/$2" && git -C "$WORK/c" add -A
     if inner; then ok "guard allows: $1"; else bad "guard wrongly flags: $1"; fi
   }
   make_copy && { inner && ok "guard passes on an untouched copy" || bad "guard fails on an untouched copy"; }
@@ -302,12 +311,21 @@ if [ -z "${LAYOUT_TEST_INNER:-}" ]; then
     make_copy && sed -i.bak '/"CaritosStorage"/d' "$WORK/c/ios/Caritos/Package.swift" && rm -f "$WORK/c/ios/Caritos/Package.swift.bak" && git -C "$WORK/c" add -A
     if out="$(inner_out)"; then bad "guard did not flag a missing product line"; elif printf '%s\n' "$out" | grep -qF "FAIL - ios/Caritos/Package.swift lacks products: CaritosStorage"; then ok "guard flags a missing product in Package.swift"; else bad "missing product failed for another reason"; fi
   fi
-  expect_set_fail "an extra file in docs/" "docs/ is" extra docs/deploy.md
-  make_copy && mkdir -p "$WORK/c/docs/superpowers" && echo x > "$WORK/c/docs/superpowers/y.md" && git -C "$WORK/c" add -A
-  inner && ok "guard allows docs/superpowers/" || bad "guard flags docs/superpowers/"
-  make_copy && mkdir -p "$WORK/c/docs" && echo x > "$WORK/c/docs/logo.jpg" && git -C "$WORK/c" add -A
-  inner && ok "guard allows docs/logo.jpg (the starter's logo)" || bad "guard flags docs/logo.jpg"
-  expect_set_fail "another image in docs/" "docs/ is" extra docs/banner.png
+  # docs/ is checked in the starter only; a host repo owns its docs/.
+  if [ "$HOST" -eq 0 ]; then
+    expect_set_fail "an extra file in docs/" "docs/ is" extra docs/deploy.md
+    make_copy && mkdir -p "$WORK/c/docs/superpowers" && echo x > "$WORK/c/docs/superpowers/y.md" && git -C "$WORK/c" add -A
+    inner && ok "guard allows docs/superpowers/" || bad "guard flags docs/superpowers/"
+    make_copy && mkdir -p "$WORK/c/docs" && echo x > "$WORK/c/docs/logo.jpg" && git -C "$WORK/c" add -A
+    inner && ok "guard allows docs/logo.jpg (the starter's logo)" || bad "guard flags docs/logo.jpg"
+    expect_set_fail "another image in docs/" "docs/ is" extra docs/banner.png
+  else
+    expect_pass "host mode: an extra file in the host's docs/" docs/host-notes.md 'x'
+    make_copy && mkdir -p "$WORK/c/notes" && echo x > "$WORK/c/notes/x.log" && echo 'notes/*.log' >> "$WORK/c/.gitignore" && git -C "$WORK/c" add -A && git -C "$WORK/c" add -f notes/x.log
+    inner && ok "host mode: a tracked but ignored file outside web/ and .claude/ is allowed" || bad "host mode flags a tracked but ignored host file"
+    make_copy && echo x > "$WORK/c/web/src/x.log" && echo 'web/src/*.log' >> "$WORK/c/.gitignore" && git -C "$WORK/c" add -A && git -C "$WORK/c" add -f web/src/x.log
+    if out="$(inner_out)"; then bad "host mode did not flag a tracked but ignored file under web/"; elif printf '%s\n' "$out" | grep -qF "FAIL - tracked but ignored: web/src/x.log"; then ok "host mode flags a tracked but ignored file under web/"; else bad "tracked but ignored file under web/ failed for another reason"; fi
+  fi
   make_copy && rm "$WORK/c/.gitattributes" && git -C "$WORK/c" add -A
   if out="$(inner_out)"; then bad "guard did not flag a missing .gitattributes"; elif printf '%s\n' "$out" | grep -q 'FAIL - \*.sql is not marked -text'; then ok "guard flags a missing .gitattributes"; else bad "missing .gitattributes failed for another reason"; fi
   # Host mode: the app lives inside a host repo (the wrapper writes the marker file, and moves the starter's
