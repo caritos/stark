@@ -1,6 +1,27 @@
 // ios/Sources/StarkKit/Items/ReminderCompletion.swift
 import Foundation
 
+/// Runs completions of one reminder one after another (#131): the checkbox timer, the planner's
+/// Done and the Watch can fire at the same moment, and two that both read the old due date would
+/// each move it to today and complete it, leaving an extra completed copy.
+private actor CompletionGate {
+    static let shared = CompletionGate()
+    private var tails: [String: Task<Void, Never>] = [:]
+
+    func run(_ key: String, _ body: @escaping @Sendable () async throws -> Void) async throws {
+        let previous = tails[key]
+        let work = Task<Void, Error> {
+            await previous?.value
+            try await body()
+        }
+        let tail = Task<Void, Never> { _ = await work.result }
+        tails[key] = tail
+        let result = await work.result
+        if tails[key] == tail { tails[key] = nil }
+        try result.get()
+    }
+}
+
 /// Completes a reminder so that one check of a missed every-day reminder means "done for today"
 /// (#129). EventKit completes only the current occurrence and moves to the next one after both its
 /// due date and now, so a timed miss checked off before its time of day would come back later the
@@ -12,6 +33,13 @@ import Foundation
 /// old due date is put back and the failure is thrown.
 func completeReminder(_ ref: AppleItemRef, on date: Date, repository: any ItemRepository,
                       now: Date, calendar: Calendar) async throws {
+    try await CompletionGate.shared.run(ref.identifier) {
+        try await completeInTurn(ref, on: date, repository: repository, now: now, calendar: calendar)
+    }
+}
+
+private func completeInTurn(_ ref: AppleItemRef, on date: Date, repository: any ItemRepository,
+                            now: Date, calendar: Calendar) async throws {
     guard let details = try? await repository.details(ref),
           let move = moveToToday(details, now: now, calendar: calendar),
           calendar.startOfDay(for: move.missed) <= calendar.startOfDay(for: date) else {
