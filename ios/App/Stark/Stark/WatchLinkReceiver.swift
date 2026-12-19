@@ -162,7 +162,9 @@ nonisolated final class WatchLinkReceiver: NSObject, WCSessionDelegate, @uncheck
     private func process(_ envelope: WatchEnvelope, deliver: (WatchReply) -> Void) async {
         let background = await BackgroundTask.begin()
         defer { Task { @MainActor in background.end() } }
+        let isCompletion = if case .complete = envelope.command { true } else { false }
         await WatchReplyFirst.run(
+            reloadOnFailure: isCompletion,
             produce: { [self] in
                 guard accessGranted() else { return .failed(Self.noAccessMessage) }
                 return await handler.handle(envelope)

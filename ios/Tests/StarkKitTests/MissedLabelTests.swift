@@ -112,4 +112,11 @@ struct MissedLabelTests {
         #expect(row(due: date(9, 22), everyDay: false, today: today)
             .missedLine(today: today, calendar: calendar, time: time) == nil)
     }
+
+    @Test("a reminder timed at 00:00 keeps its time")
+    func timedAtMidnight() {
+        let today = date(9, 23, 12)
+        #expect(row(due: date(9, 21), dueHasTime: true, today: today)
+            .missedLine(today: today, calendar: calendar, time: { _ in "T" }) == "T · Missed 2 days")
+    }
 }

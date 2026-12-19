@@ -92,7 +92,7 @@ public enum ItemRouterError: Error, Equatable, Sendable {
 /// call).
 ///
 /// `onDidWrite` runs after every successful Apple or sidecar write (never after a failure or a
-/// no-op), because `EKEventStoreChanged` is not reliable after a save (spike f): the owner reloads
+/// no-op, except a completion that failed and left the due date moved), because `EKEventStoreChanged` is not reliable after a save (spike f): the owner reloads
 /// the overlay there.
 @MainActor
 public final class ItemRouter {
@@ -216,7 +216,13 @@ public final class ItemRouter {
     public func complete(id: String, on date: Date, now: Date = Date()) async throws {
         let ref = try Self.appleRef(id, .reminder)
         try await appleWrite {
-            try await completeReminder(ref, on: date, repository: repository, now: now, calendar: calendar)
+            do {
+                try await completeReminder(ref, on: date, repository: repository, now: now, calendar: calendar)
+            } catch let left as DueDateLeftMoved {
+                // The one failure that changed something: reload before reporting it.
+                await didWrite()
+                throw left.underlying
+            }
         }
     }
 

@@ -11,11 +11,17 @@ private actor SpyRepository: ItemRepository {
     private var readOnly = false
     private var failDetails = false
     private var failComplete = false
+    private var failPutBack = false
+    /// How long each successive `update` waits before it writes, to force two completions to overlap.
+    private var updateDelays: [Duration] = []
+    private(set) var updatesStarted = 0
 
     init(inner: FakeItemRepository) { self.inner = inner }
     func setReadOnly() { readOnly = true }
     func setFailDetails() { failDetails = true }
     func setFailComplete() { failComplete = true }
+    func setFailPutBack() { failPutBack = true }
+    func setUpdateDelays(_ delays: [Duration]) { updateDelays = delays }
 
     func addEvent(_ event: NewEvent, calendarID: String) async throws -> AppleItemRef {
         try await inner.addEvent(event, calendarID: calendarID)
@@ -32,6 +38,9 @@ private actor SpyRepository: ItemRepository {
     func update(_ ref: AppleItemRef, event patch: EventPatch) async throws { try await inner.update(ref, event: patch) }
     func update(_ ref: AppleItemRef, reminder patch: ReminderPatch) async throws {
         if case .set(let due) = patch.due { patchedDues.append(due) }
+        updatesStarted += 1
+        if failPutBack, updatesStarted > 1 { throw ItemRepositoryError.saveFailed("put-back failed") }
+        if !updateDelays.isEmpty { try await Task.sleep(for: updateDelays.removeFirst()) }
         try await inner.update(ref, reminder: patch)
     }
     func delete(_ ref: AppleItemRef) async throws { try await inner.delete(ref) }
@@ -271,6 +280,83 @@ struct ReminderCompletionTests {
             command: .complete(identifier: h.ref.identifier, externalID: nil, occurrence: Self.at(21, 8))))
         #expect(reply == .done(notice: nil, warning: nil))
         #expect(try await h.fake.details(h.ref).reminder?.dueDate == Self.at(25, 8))
+    }
+
+    // MARK: Two completions at once (#131)
+
+    /// Starts `second` while the first completion is between reading the reminder and moving it.
+    private func overlap(_ spy: SpyRepository, first: @escaping @Sendable () async throws -> Void,
+                         second: @escaping @Sendable () async throws -> Void) async throws {
+        await spy.setUpdateDelays([.milliseconds(100), .milliseconds(300)])
+        let running = Task { try await first() }
+        while await spy.updatesStarted == 0 { try await Task.sleep(for: .milliseconds(1)) }
+        try await second()
+        try await running.value
+    }
+
+    @Test("two completions at once leave one completed copy and the next one tomorrow")
+    func concurrentCompletions() async throws {
+        let h = try await seed(due: Self.at(21, 8, 30))
+        let commit: @Sendable () async throws -> Void = {
+            try await completeReminder(h.ref, on: Self.at(21, 8, 30), repository: h.spy, now: Self.at(24, 7),
+                                       calendar: Self.days)
+        }
+        try await overlap(h.spy, first: commit, second: commit)
+        #expect(await h.fake.allReminders.filter(\.isCompleted).count == 1)
+        #expect(try await h.fake.details(h.ref).reminder?.dueDate == Self.at(25, 8, 30))
+    }
+
+    @Test("the phone's checkbox and the watch at once leave one completed copy")
+    func concurrentPhoneAndWatch() async throws {
+        let h = try await seed(due: Self.at(21, 8, 30))
+        let handler = WatchCommandHandler(repository: h.spy, destinations: { (nil, nil) },
+                                          applied: InMemoryAppliedIDStore(), now: { Self.at(24, 7) })
+        try await overlap(h.spy, first: {
+            try await completeReminder(h.ref, on: Self.at(21, 8, 30), repository: h.spy, now: Self.at(24, 7),
+                                       calendar: Self.days)
+        }, second: {
+            let reply = await handler.handle(WatchEnvelope(sentAt: Self.at(24, 7), command: .complete(
+                identifier: h.ref.identifier, externalID: nil, occurrence: Self.at(21, 8, 30))))
+            #expect(reply == .done(notice: nil, warning: nil))
+        })
+        #expect(await h.fake.allReminders.filter(\.isCompleted).count == 1)
+        #expect(try await h.fake.details(h.ref).reminder?.dueDate == Self.at(25, 8, 30))
+    }
+
+    // MARK: Rows after a failed completion (#131)
+
+    @MainActor
+    private func failedRouterComplete(putBackFails: Bool) async throws -> (reloads: Int, error: ItemRouterError?) {
+        let h = try await seed(due: Self.at(21, 8, 30))
+        await h.spy.setFailComplete()
+        if putBackFails { await h.spy.setFailPutBack() }
+        let router = ItemRouter(repository: h.spy, sidecar: ItemSidecar(fileURL: FileManager.default.temporaryDirectory
+                                    .appendingPathComponent(UUID().uuidString)),
+                                destinations: NoDestinations(), calendar: Self.days)
+        var reloads = 0
+        router.onDidWrite = { reloads += 1 }
+        do {
+            try await router.complete(id: ItemOrigin.modelID(for: h.ref), on: Self.at(21, 8, 30), now: Self.at(24, 7))
+            return (reloads, nil)
+        } catch {
+            return (reloads, error as? ItemRouterError)
+        }
+    }
+
+    @Test("a failed put-back reloads the rows and still says why completing failed")
+    @MainActor
+    func failedPutBackReloads() async throws {
+        let result = try await failedRouterComplete(putBackFails: true)
+        #expect(result.reloads == 1)
+        #expect(result.error == .apple(.saveFailed("disk full")))
+    }
+
+    @Test("a failed completion that was put back reloads nothing")
+    @MainActor
+    func failedAndPutBackDoesNotReload() async throws {
+        let result = try await failedRouterComplete(putBackFails: false)
+        #expect(result.reloads == 0)
+        #expect(result.error == .apple(.saveFailed("disk full")))
     }
 }
 

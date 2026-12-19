@@ -138,6 +138,7 @@ public actor WatchCommandHandler {
     /// The sentence the watch shows, the same one the phone's own error banner would.
     static func message(for error: Error) -> String {
         switch error {
+        case let e as DueDateLeftMoved: return message(for: e.underlying)
         case let e as ItemRouterError: return e.message
         case let e as ItemRepositoryError: return ItemRouterError.apple(e).message
         default: return error.localizedDescription
