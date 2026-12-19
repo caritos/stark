@@ -8,12 +8,20 @@ public enum WatchReplyFirst {
     /// - Parameters:
     ///   - produce: applies the command and returns the answer.
     ///   - deliver: hands the answer to the watch; called synchronously, before `afterWrite`.
-    ///   - afterWrite: the reloads; run only after a `.done` answer, after `deliver` returned.
-    public static func run(produce: () async -> WatchReply,
+    ///   - reloadOnFailure: reload after a failed answer too: a failed completion can leave the due
+    ///     date moved (#131).
+    ///   - afterWrite: the reloads; run after a `.done` answer (or any, with `reloadOnFailure`),
+    ///     after `deliver` returned.
+    public static func run(reloadOnFailure: Bool = false,
+                           produce: () async -> WatchReply,
                            deliver: (WatchReply) -> Void,
                            afterWrite: () async -> Void) async {
         let reply = await produce()
         deliver(reply)
-        if case .done = reply { await afterWrite() }
+        if case .done = reply {
+            await afterWrite()
+        } else if reloadOnFailure {
+            await afterWrite()
+        }
     }
 }

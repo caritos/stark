@@ -322,6 +322,42 @@ struct ReminderCompletionTests {
         #expect(await h.fake.allReminders.filter(\.isCompleted).count == 1)
         #expect(try await h.fake.details(h.ref).reminder?.dueDate == Self.at(25, 8, 30))
     }
+
+    // MARK: Rows after a failed completion (#131)
+
+    @MainActor
+    private func failedRouterComplete(putBackFails: Bool) async throws -> (reloads: Int, error: ItemRouterError?) {
+        let h = try await seed(due: Self.at(21, 8, 30))
+        await h.spy.setFailComplete()
+        if putBackFails { await h.spy.setFailPutBack() }
+        let router = ItemRouter(repository: h.spy, sidecar: ItemSidecar(fileURL: FileManager.default.temporaryDirectory
+                                    .appendingPathComponent(UUID().uuidString)),
+                                destinations: NoDestinations(), calendar: Self.days)
+        var reloads = 0
+        router.onDidWrite = { reloads += 1 }
+        do {
+            try await router.complete(id: ItemOrigin.modelID(for: h.ref), on: Self.at(21, 8, 30), now: Self.at(24, 7))
+            return (reloads, nil)
+        } catch {
+            return (reloads, error as? ItemRouterError)
+        }
+    }
+
+    @Test("a failed put-back reloads the rows and still says why completing failed")
+    @MainActor
+    func failedPutBackReloads() async throws {
+        let result = try await failedRouterComplete(putBackFails: true)
+        #expect(result.reloads == 1)
+        #expect(result.error == .apple(.saveFailed("disk full")))
+    }
+
+    @Test("a failed completion that was put back reloads nothing")
+    @MainActor
+    func failedAndPutBackDoesNotReload() async throws {
+        let result = try await failedRouterComplete(putBackFails: false)
+        #expect(result.reloads == 0)
+        #expect(result.error == .apple(.saveFailed("disk full")))
+    }
 }
 
 private struct NoDestinations: DefaultDestinations {

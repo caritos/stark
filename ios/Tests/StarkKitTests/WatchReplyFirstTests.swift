@@ -40,4 +40,15 @@ private let ok = WatchReply.done(notice: nil, warning: nil)
         #expect(delivered)
         #expect(!reloaded)
     }
+
+    /// A failed completion can leave the due date moved (#131), so the rows are reloaded.
+    @Test func aFailedCompletionReloadsAfterTheReply() async {
+        nonisolated(unsafe) var order: [String] = []
+        await WatchReplyFirst.run(
+            reloadOnFailure: true,
+            produce: { .failed("no") },
+            deliver: { _ in order.append("deliver") },
+            afterWrite: { order.append("reload") })
+        #expect(order == ["deliver", "reload"])
+    }
 }

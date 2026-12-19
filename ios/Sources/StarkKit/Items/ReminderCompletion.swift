@@ -1,6 +1,12 @@
 // ios/Sources/StarkKit/Items/ReminderCompletion.swift
 import Foundation
 
+/// Completing failed and the due date, already moved to today, could not be put back: the reminder
+/// changed, so what shows it has to reload. `underlying` is why completing failed.
+struct DueDateLeftMoved: Error {
+    let underlying: Error
+}
+
 /// Runs completions of one reminder one after another (#131): the checkbox timer, the planner's
 /// Done and the Watch can fire at the same moment, and two that both read the old due date would
 /// each move it to today and complete it, leaving an extra completed copy.
@@ -30,7 +36,7 @@ private actor CompletionGate {
 /// Every other reminder is a plain `complete(ref, on: date)`, including one whose details can't be
 /// read. `date` is the occurrence the caller saw: a second commit with it, after the reminder has
 /// moved on, completes nothing (`ItemRepository.complete`). If completing fails after the move, the
-/// old due date is put back and the failure is thrown.
+/// old due date is put back and the failure is thrown (`DueDateLeftMoved` when that fails too).
 func completeReminder(_ ref: AppleItemRef, on date: Date, repository: any ItemRepository,
                       now: Date, calendar: Calendar) async throws {
     try await CompletionGate.shared.run(ref.identifier) {
@@ -49,9 +55,13 @@ private func completeInTurn(_ ref: AppleItemRef, on date: Date, repository: any 
     try await repository.update(ref, reminder: ReminderPatch(due: .set(move.today)))
     do {
         try await repository.complete(ref, on: move.today)
-    } catch {
-        try? await repository.update(ref, reminder: ReminderPatch(due: .set(move.missed)))
-        throw error
+    } catch let completeError {
+        do {
+            try await repository.update(ref, reminder: ReminderPatch(due: .set(move.missed)))
+        } catch {
+            throw DueDateLeftMoved(underlying: completeError)
+        }
+        throw completeError
     }
 }
 
