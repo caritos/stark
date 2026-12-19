@@ -19,12 +19,12 @@ extension AgendaItem {
     }
 
     /// "Missed 2 days", after the due time when there is one ("9:00 AM · Missed 2 days"); nil
-    /// when `missedDays` is. A midnight occurrence is date-only and has no time.
+    /// when `missedDays` is. A date-only reminder has no time.
     public func missedLine(today: Date, calendar: Calendar = Calendar(identifier: .gregorian),
                            time: (Date) -> String) -> String? {
         guard let days = missedDays(today: today, calendar: calendar) else { return nil }
         let label = MissedLabel.text(days: days)
-        guard calendar.startOfDay(for: occurrence) != occurrence else { return label }
+        guard appleSource.dueHasTime else { return label }
         return "\(time(occurrence)) · \(label)"
     }
 }

@@ -47,6 +47,9 @@ public struct AppleSource: Equatable, Sendable {
     /// The row is a reminder repeating every single day (`AppleReminder.repeatsEveryDay`); a
     /// missed one reads "Missed N days".
     public let repeatsEveryDay: Bool
+    /// The reminder's due date has a time of day, so a midnight one is 00:00 and not date-only;
+    /// false for events.
+    public let dueHasTime: Bool
     /// The row is an event on the Birthdays calendar.
     public let isBirthday: Bool
     /// The contact's birth year, when known (`AppleSnapshot.birthYears`).
@@ -60,7 +63,8 @@ public struct AppleSource: Equatable, Sendable {
                 url: String? = nil, isWritable: Bool = true, isRecurringSeries: Bool = false,
                 isBirthday: Bool = false, birthYear: Int? = nil,
                 conferenceLink: ConferenceLink? = nil, timeZoneID: String? = nil,
-                repeatsEveryDay: Bool = false) {
+                repeatsEveryDay: Bool = false, dueHasTime: Bool = false) {
+        self.dueHasTime = dueHasTime
         self.repeatsEveryDay = repeatsEveryDay
         self.conferenceLink = conferenceLink
         self.timeZoneID = timeZoneID
